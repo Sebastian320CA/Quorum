@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useI18n } from '../i18n';
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
@@ -26,8 +27,9 @@ export function LogoMark({ size = 28 }: { size?: number }) {
 }
 
 export function Logo({ to = '/' }: { to?: string }) {
+  const { t } = useI18n();
   return (
-    <Link to={to} className="logo" aria-label="Quorum, inicio">
+    <Link to={to} className="logo" aria-label={t('logo.aria')}>
       <LogoMark />
       <span>Quorum</span>
     </Link>

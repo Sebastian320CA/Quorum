@@ -7,12 +7,13 @@ import { PublicLayout } from '../components/Layout';
 import { ParticipationRing } from '../components/ParticipationRing';
 import { ResultsView } from '../components/ResultsView';
 import { StatusBadge } from '../components/StatusBadge';
+import { Rich, useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
-import { formatDateTime } from '../lib/format';
 import { useDocumentTitle, useLiveElection } from '../lib/hooks';
 import { saveVoterCode } from '../lib/session-code';
 
 function ReceiptCheck({ slug }: { slug: string }) {
+  const { t } = useI18n();
   const [value, setValue] = useState('');
   const [state, setState] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,15 +21,15 @@ function ReceiptCheck({ slug }: { slug: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isValidReceiptShape(value)) {
-      setState({ ok: false, msg: 'El comprobante tiene 10 caracteres, por ejemplo K7QM4-XD92H.' });
+      setState({ ok: false, msg: t('receipt.errShape') });
       return;
     }
     setBusy(true);
     try {
       await api.verifyReceipt(slug, value);
-      setState({ ok: true, msg: 'Tu voto está registrado y fue contado en esta votación.' });
+      setState({ ok: true, msg: t('receipt.ok') });
     } catch (err) {
-      setState({ ok: false, msg: err instanceof ApiError ? err.message : 'No se pudo verificar.' });
+      setState({ ok: false, msg: err instanceof ApiError ? err.message : t('receipt.errGeneric') });
     } finally {
       setBusy(false);
     }
@@ -37,7 +38,7 @@ function ReceiptCheck({ slug }: { slug: string }) {
   return (
     <form className="code-form" onSubmit={submit} noValidate>
       <label htmlFor="receipt-input" className="label">
-        Comprobante de voto
+        {t('receipt.label')}
       </label>
       <div className="code-row">
         <input
@@ -51,7 +52,7 @@ function ReceiptCheck({ slug }: { slug: string }) {
           onChange={(e) => setValue(formatCode(normalizeCode(e.target.value).slice(0, 10), 5))}
         />
         <button className="btn btn-ghost" type="submit" disabled={busy}>
-          {busy ? 'Verificando…' : 'Verificar'}
+          {busy ? t('receipt.verifying') : t('receipt.verify')}
         </button>
       </div>
       {state && (
@@ -66,6 +67,7 @@ function ReceiptCheck({ slug }: { slug: string }) {
 export default function ElectionPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { t, fmt } = useI18n();
   const { election, status, offsetMs, error, loading, refresh } = useLiveElection(slug);
   const [results, setResults] = useState<ElectionResults | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
@@ -79,17 +81,18 @@ export default function ElectionPage() {
     api
       .results(slug)
       .then((r) => !cancelled && setResults(r.results))
-      .catch((e) => !cancelled && setResultsError(e instanceof ApiError ? e.message : 'No se pudieron cargar.'));
+      .catch((e) => !cancelled && setResultsError(e instanceof ApiError ? e.message : t('ep.resultsErr')));
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, status]);
 
   if (loading) {
     return (
       <PublicLayout>
         <div className="center-msg" aria-busy="true">
-          <div className="spinner" /> Conectando con el centro de control…
+          <div className="spinner" /> {t('ep.connecting')}
         </div>
       </PublicLayout>
     );
@@ -99,10 +102,10 @@ export default function ElectionPage() {
     return (
       <PublicLayout>
         <div className="glass card center-card">
-          <h1>Votación no encontrada</h1>
-          <p className="muted">{error?.message ?? 'El enlace no es válido o la votación fue eliminada.'}</p>
+          <h1>{t('ep.notFound')}</h1>
+          <p className="muted">{error?.message ?? t('ep.notFoundText')}</p>
           <Link className="btn btn-primary" to="/">
-            Volver al inicio
+            {t('ep.backHome')}
           </Link>
         </div>
       </PublicLayout>
@@ -111,7 +114,7 @@ export default function ElectionPage() {
 
   const target = status === 'scheduled' ? Date.parse(election.startsAt) : Date.parse(election.endsAt);
   const countdownLabel =
-    status === 'scheduled' ? 'Apertura de urnas en' : status === 'open' ? 'Cierre de urnas en' : 'Votación finalizada';
+    status === 'scheduled' ? t('ep.cdScheduled') : status === 'open' ? t('ep.cdOpen') : t('ep.cdClosed');
 
   return (
     <PublicLayout>
@@ -125,54 +128,48 @@ export default function ElectionPage() {
         {election.description && <p className="lead">{election.description}</p>}
       </header>
 
-      <section className="glass mission" aria-label="Cuenta regresiva">
+      <section className="glass mission" aria-label={t('ep.countdownAria')}>
         <p className="mission-label">{countdownLabel}</p>
         {status !== 'closed' ? (
           <Countdown target={target} offsetMs={offsetMs} warnLast={status === 'open'} onElapsed={refresh} />
         ) : (
           <p className="closed-note">
-            Las urnas cerraron el <strong>{formatDateTime(election.closedAt ?? election.endsAt)}</strong>
+            <Rich k="ep.closedOn" p={{ date: fmt.dateTime(election.closedAt ?? election.endsAt) }} />
           </p>
         )}
         <dl className="timeline">
           <div>
-            <dt>Apertura</dt>
-            <dd>{formatDateTime(election.startsAt)}</dd>
+            <dt>{t('ep.opens')}</dt>
+            <dd>{fmt.dateTime(election.startsAt)}</dd>
           </div>
           <div>
-            <dt>Cierre</dt>
-            <dd>{formatDateTime(election.endsAt)}</dd>
+            <dt>{t('ep.closes')}</dt>
+            <dd>{fmt.dateTime(election.endsAt)}</dd>
           </div>
         </dl>
       </section>
 
       <div className="grid-2 align-start">
-        <section className="glass card ring-card" aria-label="Participación">
-          <h2 className="card-title">Participación</h2>
+        <section className="glass card ring-card" aria-label={t('ep.participation')}>
+          <h2 className="card-title">{t('ep.participation')}</h2>
           {status === 'scheduled' ? (
-            <p className="muted">
-              {election.totalCodes} personas habilitadas. La participación en vivo aparece cuando abran las urnas.
-            </p>
+            <p className="muted">{t('ep.scheduledPart', { n: election.totalCodes })}</p>
           ) : (
             <>
               <ParticipationRing used={election.usedCodes} total={election.totalCodes} />
-              <p className="muted small">
-                {status === 'open'
-                  ? 'Se actualiza en vivo. Por transparencia y equidad, los resultados no se muestran hasta el cierre.'
-                  : 'Votos emitidos sobre personas habilitadas.'}
-              </p>
+              <p className="muted small">{status === 'open' ? t('ep.liveNote') : t('ep.closedNote')}</p>
             </>
           )}
         </section>
 
-        <section className="glass card" aria-label="Acción">
+        <section className="glass card">
           {status === 'open' && (
             <>
-              <h2 className="card-title">Emite tu voto</h2>
-              <p className="muted">Ingresa tu código personal. Solo se puede usar una vez.</p>
+              <h2 className="card-title">{t('ep.castTitle')}</h2>
+              <p className="muted">{t('ep.castHint')}</p>
               <CodeEntry
                 expectSlug={slug}
-                buttonLabel="Ir a la papeleta"
+                buttonLabel={t('ep.toBallot')}
                 onResolved={(code) => {
                   saveVoterCode(slug, code);
                   navigate(`/e/${slug}/votar`);
@@ -182,28 +179,24 @@ export default function ElectionPage() {
           )}
           {status === 'scheduled' && (
             <>
-              <h2 className="card-title">Aún no abre</h2>
+              <h2 className="card-title">{t('ep.notOpenTitle')}</h2>
               <p className="muted">
-                Las urnas abren el <strong>{formatDateTime(election.startsAt)}</strong>. Ten a mano tu código: lo
-                necesitarás para votar.
+                <Rich k="ep.notOpenText" p={{ date: fmt.dateTime(election.startsAt) }} />
               </p>
             </>
           )}
           {status === 'closed' && (
             <>
-              <h2 className="card-title">¿Se contó tu voto?</h2>
-              <p className="muted">
-                Escribe el comprobante que recibiste al votar para confirmar que quedó registrado. No revela por
-                quién votaste.
-              </p>
+              <h2 className="card-title">{t('ep.verifyTitle')}</h2>
+              <p className="muted">{t('ep.verifyText')}</p>
               <ReceiptCheck slug={slug} />
             </>
           )}
         </section>
       </div>
 
-      <section className="glass card" aria-label="Candidatos">
-        <h2 className="card-title">Candidatos</h2>
+      <section className="glass card" aria-label={t('ep.candidates')}>
+        <h2 className="card-title">{t('ep.candidates')}</h2>
         <ul className="cand-list">
           {election.candidates.map((c, i) => (
             <li key={c.id}>
@@ -218,15 +211,15 @@ export default function ElectionPage() {
       </section>
 
       {status === 'closed' && (
-        <section className="section" aria-label="Resultados">
-          <h2 className="section-title">Resultados oficiales</h2>
+        <section className="section" aria-label={t('ep.resultsTitle')}>
+          <h2 className="section-title">{t('ep.resultsTitle')}</h2>
           {results ? (
             <ResultsView results={results} position={election.position} />
           ) : resultsError ? (
             <p className="form-error">{resultsError}</p>
           ) : (
             <div className="center-msg">
-              <div className="spinner" /> Contando votos…
+              <div className="spinner" /> {t('ep.counting')}
             </div>
           )}
         </section>

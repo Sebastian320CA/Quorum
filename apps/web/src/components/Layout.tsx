@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { LanguageSwitch, useI18n } from '../i18n';
 import { useAuth } from '../lib/auth';
 import { useNow } from '../lib/hooks';
 import { Logo } from './Logo';
 import { Starfield } from './Starfield';
 
 function UtcClock() {
+  const { t } = useI18n();
   const now = useNow(0, 1000);
   const d = new Date(now);
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
-    <span className="telemetry" title="Hora universal coordinada" aria-hidden="true">
+    <span className="telemetry" title={t('nav.utcTitle')} aria-hidden="true">
       <i className="dot" /> UTC {pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}:{pad(d.getUTCSeconds())}
     </span>
   );
@@ -29,11 +31,11 @@ function Background() {
 }
 
 function Footer() {
+  const { t } = useI18n();
   return (
     <footer className="footer no-print">
       <p>
-        <strong>Quorum</strong> · Votaciones con códigos únicos. Voto secreto, resultados solo al cierre y
-        auditoría verificable.
+        <strong>Quorum</strong> · {t('footer.tagline')}
       </p>
     </footer>
   );
@@ -41,6 +43,7 @@ function Footer() {
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { organizer } = useAuth();
+  const { t } = useI18n();
   return (
     <div className="shell">
       <Background />
@@ -48,8 +51,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <Logo />
         <div className="nav-right">
           <UtcClock />
+          <LanguageSwitch />
           <Link className="btn btn-ghost btn-sm" to={organizer ? '/admin' : '/admin/login'}>
-            {organizer ? 'Mi panel' : 'Organizadores'}
+            {organizer ? t('nav.myPanel') : t('nav.organizers')}
           </Link>
         </div>
       </header>
@@ -61,19 +65,21 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { organizer, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   return (
     <div className="shell">
       <Background />
       <header className="nav no-print">
         <Logo to="/admin" />
-        <nav className="nav-links" aria-label="Principal">
+        <nav className="nav-links" aria-label={t('nav.main')}>
           <NavLink to="/admin" end>
-            Votaciones
+            {t('nav.elections')}
           </NavLink>
-          <NavLink to="/admin/nueva">Nueva</NavLink>
+          <NavLink to="/admin/nueva">{t('nav.new')}</NavLink>
         </nav>
         <div className="nav-right">
+          <LanguageSwitch />
           <span className="org-chip" title={organizer?.email}>
             {organizer?.orgName}
           </span>
@@ -84,7 +90,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               navigate('/');
             }}
           >
-            Salir
+            {t('nav.logout')}
           </button>
         </div>
       </header>

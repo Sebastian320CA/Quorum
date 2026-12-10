@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminLayout } from '../components/Layout';
 import { ElectionForm, defaultValues } from '../components/ElectionForm';
+import { useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { useDocumentTitle } from '../lib/hooks';
 import { savePendingCodes } from '../lib/pending-codes';
 
 export default function NewElection() {
-  useDocumentTitle('Nueva votación · Quorum');
+  const { t } = useI18n();
+  useDocumentTitle(t('new.docTitle'));
   const navigate = useNavigate();
   const [initial] = useState(defaultValues);
   const [busy, setBusy] = useState(false);
@@ -17,14 +19,14 @@ export default function NewElection() {
     <AdminLayout>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Nueva misión</p>
-          <h1>Crear votación</h1>
+          <p className="eyebrow">{t('new.eyebrow')}</p>
+          <h1>{t('new.title')}</h1>
         </div>
       </div>
       <ElectionForm
         initial={initial}
         withVoterCount
-        submitLabel="Crear votación y generar códigos"
+        submitLabel={t('new.submit')}
         busy={busy}
         error={error}
         onSubmit={async (input, voterCount) => {
@@ -35,7 +37,7 @@ export default function NewElection() {
             savePendingCodes(res.id, res.codes);
             navigate(`/admin/votaciones/${res.id}`, { replace: true });
           } catch (e) {
-            setError(e instanceof ApiError ? e.message : 'No se pudo crear la votación.');
+            setError(e instanceof ApiError ? e.message : t('new.err'));
             setBusy(false);
           }
         }}

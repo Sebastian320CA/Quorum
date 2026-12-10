@@ -7,6 +7,7 @@ import type {
   OrganizerDTO,
   PublicElection,
 } from '@quorum/shared';
+import { getLang } from '../i18n/lang';
 
 export class ApiError extends Error {
   constructor(
@@ -24,16 +25,25 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        'X-Lang': getLang(),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', 'network');
+    throw new ApiError(
+      0,
+      getLang() === 'es'
+        ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
+        : 'Cannot reach the server. Check your connection and try again.',
+      'network',
+    );
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(res.status, data?.error ?? 'Ocurrió un error inesperado', data?.code);
+    throw new ApiError(res.status, data?.error ?? (getLang() === 'es' ? 'Ocurrió un error inesperado' : 'An unexpected error occurred'), data?.code);
   }
   return data as T;
 }

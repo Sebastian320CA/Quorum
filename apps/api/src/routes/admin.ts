@@ -25,24 +25,24 @@ import { HttpError, asyncHandler, parse } from '../lib/http.js';
 
 const isoDate = z
   .string()
-  .refine((v) => !Number.isNaN(Date.parse(v)), 'Fecha no válida')
+  .refine((v) => !Number.isNaN(Date.parse(v)), 'v_date_invalid')
   .transform((v) => new Date(v));
 
 const electionFields = {
-  title: z.string().trim().min(3, 'El título es muy corto').max(120),
-  position: z.string().trim().min(2, 'Indica el cargo o decisión').max(120),
+  title: z.string().trim().min(3, 'v_title_short').max(120),
+  position: z.string().trim().min(2, 'v_position_required').max(120),
   description: z.string().trim().max(1000).default(''),
   startsAt: isoDate,
   endsAt: isoDate,
   candidates: z
     .array(
       z.object({
-        name: z.string().trim().min(1, 'Cada candidato necesita un nombre').max(100),
+        name: z.string().trim().min(1, 'v_candidate_name').max(100),
         description: z.string().trim().max(300).default(''),
       }),
     )
-    .min(1, 'Agrega al menos un candidato')
-    .max(LIMITS.maxCandidates, `Máximo ${LIMITS.maxCandidates} candidatos`),
+    .min(1, 'v_candidates_min')
+    .max(LIMITS.maxCandidates, 'v_candidates_max'),
 };
 
 function refineElection<T extends { startsAt: Date; endsAt: Date; candidates: { name: string }[] }>(
@@ -50,14 +50,14 @@ function refineElection<T extends { startsAt: Date; endsAt: Date; candidates: { 
   ctx: z.RefinementCtx,
 ) {
   if (d.endsAt <= d.startsAt) {
-    ctx.addIssue({ code: 'custom', message: 'El cierre debe ser posterior a la apertura' });
+    ctx.addIssue({ code: 'custom', message: 'v_ends_before_start' });
   }
   if (d.endsAt.getTime() <= Date.now()) {
-    ctx.addIssue({ code: 'custom', message: 'La fecha de cierre ya pasó' });
+    ctx.addIssue({ code: 'custom', message: 'v_ends_past' });
   }
   const names = d.candidates.map((c) => c.name.toLowerCase());
   if (new Set(names).size !== names.length) {
-    ctx.addIssue({ code: 'custom', message: 'Hay candidatos con el mismo nombre' });
+    ctx.addIssue({ code: 'custom', message: 'v_dup_candidates' });
   }
 }
 
@@ -65,10 +65,10 @@ const createSchema = z
   .object({
     ...electionFields,
     voterCount: z
-      .number({ error: 'Indica cuántas personas votarán' })
-      .int('Debe ser un número entero')
-      .min(1, 'Debe votar al menos 1 persona')
-      .max(LIMITS.maxCodesPerElection, `Máximo ${LIMITS.maxCodesPerElection} votantes`),
+      .number({ error: 'v_voters_required' })
+      .int('v_voters_int')
+      .min(1, 'v_voters_min')
+      .max(LIMITS.maxCodesPerElection, 'v_voters_max'),
   })
   .superRefine(refineElection);
 
@@ -76,10 +76,10 @@ const updateSchema = z.object(electionFields).superRefine(refineElection);
 
 const codesSchema = z.object({
   count: z
-    .number({ error: 'Indica la cantidad' })
+    .number({ error: 'v_count_required' })
     .int()
-    .min(1, 'Mínimo 1 código')
-    .max(LIMITS.maxCodesPerRequest, `Máximo ${LIMITS.maxCodesPerRequest} por solicitud`),
+    .min(1, 'v_count_min')
+    .max(LIMITS.maxCodesPerRequest, 'v_count_max'),
 });
 
 async function insertCandidates(
@@ -102,7 +102,7 @@ async function uniqueSlug(q: Queryable, title: string): Promise<string> {
     const taken = await q.query('SELECT 1 FROM elections WHERE slug = $1', [slug]);
     if (taken.rowCount === 0) return slug;
   }
-  throw new HttpError(500, 'No se pudo generar el enlace de la votación');
+  throw new HttpError(500, 'slug_failed');
 }
 
 export function adminRouter(db: Db): Router {
@@ -211,7 +211,7 @@ export function adminRouter(db: Db): Router {
       await db.tx(async (q) => {
         const row = await lockElection(q, owned.id);
         if (statusOf(row) !== 'scheduled') {
-          throw new HttpError(409, 'Solo puedes editar antes de que abra la votación', 'not_editable');
+          throw new HttpError(409, 'not_editable');
         }
         await q.query(
           `UPDATE elections SET title = $2, description = $3, position = $4, starts_at = $5, ends_at = $6
@@ -239,14 +239,11 @@ export function adminRouter(db: Db): Router {
       const codes = await db.tx(async (q) => {
         const row = await lockElection(q, owned.id);
         if (statusOf(row) === 'closed') {
-          throw new HttpError(409, 'La votación ya cerró', 'closed');
+          throw new HttpError(409, 'election_closed_codes');
         }
         const { totalCodes } = await getCounts(q, row.id);
         if (totalCodes + count > LIMITS.maxCodesPerElection) {
-          throw new HttpError(
-            400,
-            `El máximo es ${LIMITS.maxCodesPerElection} códigos por votación (ya hay ${totalCodes})`,
-          );
+          throw new HttpError(400, 'codes_cap', `(${totalCodes}/${LIMITS.maxCodesPerElection})`);
         }
         const codes = await issueCodes(q, row.id, count);
         await appendAudit(q, row.id, 'codes_issued', { count });
@@ -264,7 +261,7 @@ export function adminRouter(db: Db): Router {
       await db.tx(async (q) => {
         const row = await lockElection(q, owned.id);
         if (statusOf(row) !== 'open') {
-          throw new HttpError(409, 'Solo se puede cerrar una votación abierta', 'not_open');
+          throw new HttpError(409, 'not_open');
         }
         await q.query('UPDATE elections SET closed_at = $2 WHERE id = $1', [row.id, new Date()]);
       });
@@ -282,7 +279,7 @@ export function adminRouter(db: Db): Router {
       await db.tx(async (q) => {
         const row = await lockElection(q, owned.id);
         if (statusOf(row) !== 'scheduled') {
-          throw new HttpError(409, 'Solo puedes eliminar una votación que aún no abre', 'not_deletable');
+          throw new HttpError(409, 'not_deletable');
         }
         await q.query('DELETE FROM elections WHERE id = $1', [row.id]);
       });

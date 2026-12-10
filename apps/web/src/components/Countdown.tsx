@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useI18n } from '../i18n';
 import { useNow } from '../lib/hooks';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function Countdown({ target, offsetMs, onElapsed, warnLast }: Props) {
+  const { t } = useI18n();
   const now = useNow(offsetMs, 250);
   const remaining = Math.max(0, target - now);
   const total = Math.floor(remaining / 1000);
@@ -34,17 +36,17 @@ export function Countdown({ target, offsetMs, onElapsed, warnLast }: Props) {
 
   const warn = warnLast && remaining > 0 && remaining <= 10 * 60 * 1000;
   const parts: [string, string][] = [
-    [days > 99 ? String(days) : pad(days), 'Días'],
-    [pad(hours), 'Horas'],
-    [pad(minutes), 'Min'],
-    [pad(seconds), 'Seg'],
+    [days > 99 ? String(days) : pad(days), t('cd.days')],
+    [pad(hours), t('cd.hours')],
+    [pad(minutes), t('cd.min')],
+    [pad(seconds), t('cd.sec')],
   ];
 
   return (
     <div
       className={`countdown${warn ? ' warn' : ''}`}
       role="timer"
-      aria-label={`${days} días, ${hours} horas, ${minutes} minutos y ${seconds} segundos`}
+      aria-label={t('cd.aria', { d: days, h: hours, m: minutes, s: seconds })}
     >
       {parts.map(([value, label], i) => (
         <div className="cd-group" key={label}>

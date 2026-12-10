@@ -6,17 +6,17 @@ import { z } from 'zod';
 import type { OrganizerDTO } from '@quorum/shared';
 import type { Db } from '../db/index.js';
 import { clearSession, readSession, setSession } from '../lib/auth.js';
-import { HttpError, asyncHandler, parse } from '../lib/http.js';
+import { HttpError, asyncHandler, parse, sendError } from '../lib/http.js';
 
 const registerSchema = z.object({
-  orgName: z.string().trim().min(2, 'El nombre de la organización es muy corto').max(80),
-  email: z.string().trim().toLowerCase().email('Correo no válido').max(160),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(100),
+  orgName: z.string().trim().min(2, 'v_org_short').max(80),
+  email: z.string().trim().toLowerCase().email('v_email').max(160),
+  password: z.string().min(8, 'v_password_short').max(100),
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Correo no válido'),
-  password: z.string().min(1, 'Escribe tu contraseña').max(100),
+  email: z.string().trim().toLowerCase().email('v_email'),
+  password: z.string().min(1, 'v_password_required').max(100),
 });
 
 // Hash falso para igualar tiempos cuando el correo no existe.
@@ -40,7 +40,7 @@ export function authRouter(db: Db): Router {
     skipSuccessfulRequests: true,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    message: { error: 'Demasiados intentos. Espera unos minutos.', code: 'rate_limited' },
+    handler: (req, res) => sendError(req, res, 429, 'rate_limited'),
   });
 
   router.post(
@@ -49,7 +49,7 @@ export function authRouter(db: Db): Router {
     asyncHandler(async (req, res) => {
       const data = parse(registerSchema, req.body);
       const exists = await db.query('SELECT 1 FROM organizers WHERE email = $1', [data.email]);
-      if (exists.rowCount > 0) throw new HttpError(409, 'Ya existe una cuenta con ese correo', 'email_taken');
+      if (exists.rowCount > 0) throw new HttpError(409, 'email_taken');
 
       const id = crypto.randomUUID();
       const passwordHash = await bcrypt.hash(data.password, 10);
@@ -73,7 +73,7 @@ export function authRouter(db: Db): Router {
       );
       const row = r.rows[0];
       const ok = await bcrypt.compare(data.password, row?.password_hash ?? DUMMY_HASH);
-      if (!row || !ok) throw new HttpError(401, 'Correo o contraseña incorrectos', 'bad_credentials');
+      if (!row || !ok) throw new HttpError(401, 'bad_credentials');
       setSession(res, row.id);
       res.json(toDto(row));
     }),
@@ -88,14 +88,14 @@ export function authRouter(db: Db): Router {
     '/me',
     asyncHandler(async (req, res) => {
       const id = readSession(req);
-      if (!id) throw new HttpError(401, 'No autenticado', 'unauthorized');
+      if (!id) throw new HttpError(401, 'not_authenticated');
       const r = await db.query<OrganizerRow>(
         'SELECT id, email, org_name, password_hash FROM organizers WHERE id = $1',
         [id],
       );
       if (!r.rows[0]) {
         clearSession(res);
-        throw new HttpError(401, 'No autenticado', 'unauthorized');
+        throw new HttpError(401, 'not_authenticated');
       }
       res.json(toDto(r.rows[0]));
     }),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 
 interface Props {
   title: string;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function ConfirmDialog({ title, children, confirmLabel, danger, busy, onConfirm, onCancel }: Props) {
+  const { t } = useI18n();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -27,10 +29,10 @@ export function ConfirmDialog({ title, children, confirmLabel, danger, busy, onC
         <div className="muted">{children}</div>
         <div className="btn-row">
           <button ref={cancelRef} className="btn btn-ghost" onClick={onCancel} disabled={busy}>
-            Cancelar
+            {t('dlg.cancel')}
           </button>
           <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
-            {busy ? 'Procesando…' : confirmLabel}
+            {busy ? t('dlg.busy') : confirmLabel}
           </button>
         </div>
       </div>

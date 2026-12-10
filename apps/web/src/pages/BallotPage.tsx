@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Countdown } from '../components/Countdown';
 import { PublicLayout } from '../components/Layout';
+import { Rich, useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
-import { copyText, downloadFile, formatDateTime } from '../lib/format';
+import { copyText, downloadFile } from '../lib/format';
 import { useDocumentTitle, useLiveElection } from '../lib/hooks';
 import { clearVoterCode, loadVoterCode } from '../lib/session-code';
 
@@ -11,6 +12,7 @@ type CodeState = 'checking' | 'valid' | 'used' | 'invalid';
 
 export default function BallotPage() {
   const { slug } = useParams();
+  const { t, fmt } = useI18n();
   const { election, status, offsetMs, loading, error } = useLiveElection(slug);
   const [code] = useState(() => (slug ? loadVoterCode(slug) : null));
   const [codeState, setCodeState] = useState<CodeState>('checking');
@@ -22,7 +24,7 @@ export default function BallotPage() {
   const [receipt, setReceipt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useDocumentTitle(election ? `Papeleta · ${election.title}` : 'Papeleta · Quorum');
+  useDocumentTitle(election ? t('ballot.docTitle', { title: election.title }) : t('ballot.docTitleDefault'));
 
   // Revalida el código al entrar (por si ya se usó en otra pestaña).
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function BallotPage() {
       .then((r) => {
         if (r.slug !== slug) {
           setCodeState('invalid');
-          setCodeMsg('Este código pertenece a otra votación.');
+          setCodeMsg(t('ballot.otherElection'));
         } else setCodeState('valid');
       })
       .catch((e) => {
@@ -40,6 +42,7 @@ export default function BallotPage() {
         setCodeState(err.code === 'code_used' ? 'used' : 'invalid');
         setCodeMsg(err.message);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, slug]);
 
   if (!slug) return <Navigate to="/" replace />;
@@ -49,7 +52,7 @@ export default function BallotPage() {
     return (
       <PublicLayout>
         <div className="center-msg" aria-busy="true">
-          <div className="spinner" /> Preparando tu papeleta…
+          <div className="spinner" /> {t('ballot.preparing')}
         </div>
       </PublicLayout>
     );
@@ -59,9 +62,9 @@ export default function BallotPage() {
     return (
       <PublicLayout>
         <div className="glass card center-card">
-          <h1>Votación no encontrada</h1>
+          <h1>{t('ep.notFound')}</h1>
           <Link className="btn btn-primary" to="/">
-            Volver al inicio
+            {t('ballot.backHome')}
           </Link>
         </div>
       </PublicLayout>
@@ -72,8 +75,13 @@ export default function BallotPage() {
   if (receipt) {
     const saveReceipt = () =>
       downloadFile(
-        `comprobante-${slug}.txt`,
-        `Quorum · Comprobante de voto\n\nVotación: ${election.title}\nOrganiza: ${election.organization}\nComprobante: ${receipt}\n\nVerifica que tu voto fue contado en:\n${window.location.origin}/e/${slug}\n\nEste comprobante no revela por quién votaste.\n`,
+        `${slug}-receipt.txt`,
+        t('ballot.receiptFile', {
+          title: election.title,
+          org: election.organization,
+          receipt,
+          url: `${window.location.origin}/e/${slug}`,
+        }),
       );
     return (
       <PublicLayout>
@@ -84,9 +92,9 @@ export default function BallotPage() {
               <path d="M15 27l8 8 14-17" />
             </svg>
           </div>
-          <h1>¡Voto registrado!</h1>
-          <p className="muted">Tu voto es secreto y quedó guardado. Conserva este comprobante para verificarlo luego.</p>
-          <div className="receipt" aria-label="Comprobante">
+          <h1>{t('ballot.savedTitle')}</h1>
+          <p className="muted">{t('ballot.savedText')}</p>
+          <div className="receipt" aria-label={t('ballot.receiptAria')}>
             {receipt}
           </div>
           <div className="btn-row center">
@@ -97,18 +105,17 @@ export default function BallotPage() {
                 setTimeout(() => setCopied(false), 1800);
               }}
             >
-              {copied ? '¡Copiado!' : 'Copiar'}
+              {copied ? t('ballot.copied') : t('ballot.copy')}
             </button>
             <button className="btn btn-ghost" onClick={saveReceipt}>
-              Descargar
+              {t('ballot.download')}
             </button>
           </div>
           <p className="muted small">
-            Los resultados se publicarán el <strong>{formatDateTime(election.endsAt)}</strong>, cuando cierren las
-            urnas.
+            <Rich k="ballot.resultsOn" p={{ date: fmt.dateTime(election.endsAt) }} />
           </p>
           <Link className="btn btn-primary" to={`/e/${slug}`}>
-            Ver la votación
+            {t('ballot.viewElection')}
           </Link>
         </section>
       </PublicLayout>
@@ -120,10 +127,10 @@ export default function BallotPage() {
     return (
       <PublicLayout>
         <div className="glass card center-card">
-          <h1>{codeState === 'used' ? 'Código ya utilizado' : 'Código no válido'}</h1>
+          <h1>{codeState === 'used' ? t('ballot.codeUsedTitle') : t('ballot.codeInvalidTitle')}</h1>
           <p className="muted">{codeMsg}</p>
           <Link className="btn btn-primary" to={`/e/${slug}`}>
-            Volver
+            {t('ballot.back')}
           </Link>
         </div>
       </PublicLayout>
@@ -135,17 +142,17 @@ export default function BallotPage() {
     return (
       <PublicLayout>
         <div className="glass card center-card">
-          <h1>{status === 'scheduled' ? 'Las urnas aún no abren' : 'La votación ya cerró'}</h1>
+          <h1>{status === 'scheduled' ? t('ballot.notYetTitle') : t('ballot.closedTitle')}</h1>
           {status === 'scheduled' ? (
             <>
-              <p className="muted">Podrás votar con tu código en:</p>
+              <p className="muted">{t('ballot.canVoteIn')}</p>
               <Countdown target={Date.parse(election.startsAt)} offsetMs={offsetMs} />
             </>
           ) : (
-            <p className="muted">Ya no se aceptan más votos.</p>
+            <p className="muted">{t('ballot.noMore')}</p>
           )}
           <Link className="btn btn-ghost" to={`/e/${slug}`}>
-            Ir a la página de la votación
+            {t('ballot.goElection')}
           </Link>
         </div>
       </PublicLayout>
@@ -153,7 +160,7 @@ export default function BallotPage() {
   }
 
   const selectedName =
-    choice === 'blank' ? 'Voto en blanco' : election.candidates.find((c) => c.id === choice)?.name ?? '';
+    choice === 'blank' ? t('ballot.blank') : (election.candidates.find((c) => c.id === choice)?.name ?? '');
 
   const submit = async () => {
     if (!choice || !code) return;
@@ -166,7 +173,7 @@ export default function BallotPage() {
       setReceipt(r.receipt);
     } catch (e) {
       setConfirming(false);
-      setVoteError(e instanceof ApiError ? e.message : 'No se pudo registrar el voto.');
+      setVoteError(e instanceof ApiError ? e.message : t('ballot.sendErr'));
       if (e instanceof ApiError && e.code === 'code_used') setCodeState('used');
     } finally {
       setBusy(false);
@@ -176,13 +183,13 @@ export default function BallotPage() {
   return (
     <PublicLayout>
       <header className="election-head">
-        <p className="eyebrow">{election.organization} · Papeleta</p>
+        <p className="eyebrow">{t('ballot.eyebrow', { org: election.organization })}</p>
         <h1>{election.position}</h1>
-        <p className="lead">{election.title}. Elige una opción. Tu voto es secreto.</p>
+        <p className="lead">{t('ballot.lead', { title: election.title })}</p>
       </header>
 
       <fieldset className="ballot" disabled={busy}>
-        <legend className="sr-only">Opciones de voto</legend>
+        <legend className="sr-only">{t('ballot.options')}</legend>
         {election.candidates.map((c, i) => (
           <label className={`option glass${choice === c.id ? ' selected' : ''}`} key={c.id}>
             <input type="radio" name="choice" value={c.id} checked={choice === c.id} onChange={() => setChoice(c.id)} />
@@ -198,8 +205,8 @@ export default function BallotPage() {
           <input type="radio" name="choice" value="blank" checked={choice === 'blank'} onChange={() => setChoice('blank')} />
           <span className="option-index">—</span>
           <span className="option-body">
-            <strong>Voto en blanco</strong>
-            <small>No apoyo a ningún candidato</small>
+            <strong>{t('ballot.blank')}</strong>
+            <small>{t('ballot.blankHint')}</small>
           </span>
           <span className="option-radio" aria-hidden="true" />
         </label>
@@ -213,23 +220,23 @@ export default function BallotPage() {
 
       <div className="btn-row center">
         <button className="btn btn-primary btn-lg" disabled={!choice} onClick={() => setConfirming(true)}>
-          Revisar mi voto
+          {t('ballot.review')}
         </button>
       </div>
 
       {confirming && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div className="modal glass">
-            <h2 id="confirm-title">Confirma tu voto</h2>
-            <p className="muted">Vas a votar por:</p>
+            <h2 id="confirm-title">{t('ballot.confirmTitle')}</h2>
+            <p className="muted">{t('ballot.confirmFor')}</p>
             <p className="confirm-choice">{selectedName}</p>
-            <p className="muted small">Una vez enviado no podrás cambiarlo ni volver a usar tu código.</p>
+            <p className="muted small">{t('ballot.confirmWarn')}</p>
             <div className="btn-row">
               <button className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>
-                Volver
+                {t('ballot.back')}
               </button>
               <button className="btn btn-primary" onClick={submit} disabled={busy}>
-                {busy ? 'Enviando…' : 'Confirmar voto'}
+                {busy ? t('ballot.sending') : t('ballot.confirm')}
               </button>
             </div>
           </div>

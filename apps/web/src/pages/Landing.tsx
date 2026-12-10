@@ -1,64 +1,42 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { CodeEntry } from '../components/CodeEntry';
 import { PublicLayout } from '../components/Layout';
+import { useI18n } from '../i18n';
 import { useDocumentTitle } from '../lib/hooks';
 import { saveVoterCode } from '../lib/session-code';
 
-const STEPS = [
-  {
-    n: '01',
-    title: 'Configura la misión',
-    text: 'Define el cargo, los candidatos, la fecha de apertura y la de cierre. Dices cuántas personas votarán.',
-  },
-  {
-    n: '02',
-    title: 'Reparte los códigos',
-    text: 'Quorum genera un código único e irrepetible por votante. Tú los entregas por el canal que prefieras.',
-  },
-  {
-    n: '03',
-    title: 'Vota y verifica',
-    text: 'Cada persona vota una sola vez y recibe un comprobante. Al cierre, los resultados se revelan solos.',
-  },
-];
-
-const FEATURES = [
-  ['Voto secreto', 'El código y la papeleta se guardan por separado. Nadie puede saber quién votó por quién.'],
-  ['Resultados al cierre', 'Mientras las urnas están abiertas no se muestra quién va ganando, ni siquiera al organizador.'],
-  ['Cuenta regresiva en vivo', 'Apertura, cierre y participación en tiempo real, sincronizados con el reloj del servidor.'],
-  ['Auditoría verificable', 'Cada evento queda encadenado con hashes. Si alguien altera el historial, la cadena se rompe.'],
-] as const;
+const STEPS = ['s1', 's2', 's3'] as const;
+const FEATURES = ['f1', 'f2', 'f3', 'f4'] as const;
 
 export default function Landing() {
-  useDocumentTitle('Quorum · Votaciones transparentes');
+  const { t } = useI18n();
+  useDocumentTitle(t('landing.docTitle'));
   const navigate = useNavigate();
 
   return (
     <PublicLayout>
       <section className="hero">
-        <p className="eyebrow">Centro de control de votaciones</p>
+        <p className="eyebrow">{t('landing.eyebrow')}</p>
         <h1>
-          Decisiones colectivas con <span className="grad">precisión de misión espacial</span>
+          {t('landing.title1')}
+          <span className="grad">{t('landing.title2')}</span>
         </h1>
-        <p className="lead">
-          Organiza una votación en minutos: crea la elección, entrega códigos únicos y sigue la cuenta regresiva en
-          vivo. Los resultados se revelan solo cuando cierran las urnas.
-        </p>
+        <p className="lead">{t('landing.lead')}</p>
         <div className="hero-actions">
           <Link className="btn btn-primary btn-lg" to="/admin/registro">
-            Organizar una votación
+            {t('landing.ctaOrganize')}
           </Link>
           <a className="btn btn-ghost btn-lg" href="#votar">
-            Tengo un código
+            {t('landing.ctaCode')}
           </a>
         </div>
       </section>
 
       <section id="votar" className="glass code-card" aria-labelledby="votar-title">
-        <h2 id="votar-title">¿Vas a votar?</h2>
-        <p className="muted">Escribe el código que te entregó el organizador.</p>
+        <h2 id="votar-title">{t('landing.voteTitle')}</h2>
+        <p className="muted">{t('landing.voteHint')}</p>
         <CodeEntry
-          buttonLabel="Entrar a la votación"
+          buttonLabel={t('landing.enter')}
           onResolved={(code, result) => {
             saveVoterCode(result.slug, code);
             navigate(result.status === 'open' ? `/e/${result.slug}/votar` : `/e/${result.slug}`);
@@ -68,14 +46,14 @@ export default function Landing() {
 
       <section className="section" aria-labelledby="como-title">
         <h2 id="como-title" className="section-title">
-          Así funciona
+          {t('landing.how')}
         </h2>
         <div className="grid-3">
-          {STEPS.map((s) => (
-            <article className="glass card step" key={s.n}>
-              <span className="step-n">{s.n}</span>
-              <h3>{s.title}</h3>
-              <p>{s.text}</p>
+          {STEPS.map((s, i) => (
+            <article className="glass card step" key={s}>
+              <span className="step-n">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{t(`landing.${s}.title`)}</h3>
+              <p>{t(`landing.${s}.text`)}</p>
             </article>
           ))}
         </div>
@@ -83,13 +61,13 @@ export default function Landing() {
 
       <section className="section" aria-labelledby="conf-title">
         <h2 id="conf-title" className="section-title">
-          Diseñada para generar confianza
+          {t('landing.trust')}
         </h2>
         <div className="grid-2">
-          {FEATURES.map(([title, text]) => (
-            <article className="glass card feature" key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
+          {FEATURES.map((f) => (
+            <article className="glass card feature" key={f}>
+              <h3>{t(`landing.${f}.title`)}</h3>
+              <p>{t(`landing.${f}.text`)}</p>
             </article>
           ))}
         </div>

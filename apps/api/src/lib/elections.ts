@@ -36,13 +36,13 @@ export async function findBySlug(q: Queryable, slug: string): Promise<ElectionRo
 
 export async function findOwned(q: Queryable, id: string, organizerId: string): Promise<ElectionRow> {
   // Un id mal formado no debe provocar un 500 de Postgres.
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, 'Votación no encontrada');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, 'election_not_found');
   const r = await q.query<ElectionRow>(`${ELECTION_SELECT} WHERE e.id = $1 AND e.organizer_id = $2`, [
     id,
     organizerId,
   ]);
   const row = r.rows[0];
-  if (!row) throw new HttpError(404, 'Votación no encontrada');
+  if (!row) throw new HttpError(404, 'election_not_found');
   return row;
 }
 
@@ -58,7 +58,7 @@ export async function lockElection(q: Queryable, id: string): Promise<ElectionRo
     [id],
   );
   const row = r.rows[0];
-  if (!row) throw new HttpError(404, 'Votación no encontrada');
+  if (!row) throw new HttpError(404, 'election_not_found');
   return row;
 }
 

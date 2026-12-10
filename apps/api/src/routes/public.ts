@@ -21,24 +21,24 @@ import {
   toPublic,
   type ElectionRow,
 } from '../lib/elections.js';
-import { HttpError, asyncHandler, parse } from '../lib/http.js';
+import { HttpError, asyncHandler, parse, sendError } from '../lib/http.js';
 
 const codeSchema = z.object({
-  code: z.string().max(40).refine(isValidCodeShape, 'El código no tiene el formato correcto'),
+  code: z.string().max(40).refine(isValidCodeShape, 'v_code_format'),
 });
 
 const voteSchema = z.object({
-  code: z.string().max(40).refine(isValidCodeShape, 'El código no tiene el formato correcto'),
+  code: z.string().max(40).refine(isValidCodeShape, 'v_code_format'),
   candidateId: z.string().uuid().nullable(),
 });
 
 const receiptSchema = z.object({
-  receipt: z.string().max(40).refine(isValidReceiptShape, 'El comprobante no tiene el formato correcto'),
+  receipt: z.string().max(40).refine(isValidReceiptShape, 'v_receipt_format'),
 });
 
 async function requireElection(db: Db, slug: string): Promise<ElectionRow> {
   const row = await findBySlug(db, slug);
-  if (!row) throw new HttpError(404, 'Votación no encontrada', 'not_found');
+  if (!row) throw new HttpError(404, 'election_not_found');
   return row;
 }
 
@@ -52,7 +52,7 @@ export function publicRouter(db: Db): Router {
     skipSuccessfulRequests: true,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    message: { error: 'Demasiados intentos. Espera unos minutos.', code: 'rate_limited' },
+    handler: (req, res) => sendError(req, res, 429, 'rate_limited'),
   });
 
   router.get(
@@ -90,7 +90,7 @@ export function publicRouter(db: Db): Router {
     asyncHandler(async (req, res: Response) => {
       const slug = String(req.params.slug);
       const first = await snapshot(slug);
-      if (!first) throw new HttpError(404, 'Votación no encontrada', 'not_found');
+      if (!first) throw new HttpError(404, 'election_not_found');
 
       res.set({
         'Content-Type': 'text/event-stream',
@@ -121,7 +121,7 @@ export function publicRouter(db: Db): Router {
     asyncHandler(async (req, res) => {
       const row = await requireElection(db, String(req.params.slug));
       if (statusOf(row) !== 'closed') {
-        throw new HttpError(403, 'Los resultados se publican cuando cierra la votación', 'results_hidden');
+        throw new HttpError(403, 'results_hidden');
       }
       await ensureClosedEvent(db, row);
       const [election, results] = await Promise.all([toPublic(db, row), tally(db, row.id)]);
@@ -140,7 +140,7 @@ export function publicRouter(db: Db): Router {
         'SELECT 1 FROM ballots WHERE election_id = $1 AND receipt_hash = $2 LIMIT 1',
         [row.id, hashSecret(receipt, 'receipt', row.id)],
       );
-      if (r.rowCount === 0) throw new HttpError(404, 'No encontramos ese comprobante en esta votación', 'not_found');
+      if (r.rowCount === 0) throw new HttpError(404, 'receipt_not_found');
       res.json({ included: true });
     }),
   );
@@ -158,8 +158,8 @@ export function publicRouter(db: Db): Router {
         [hashSecret(code, 'code')],
       );
       const vc = found.rows[0];
-      if (!vc) throw new HttpError(404, 'Ese código no existe. Revisa que esté bien escrito.', 'code_invalid');
-      if (vc.used) throw new HttpError(409, 'Este código ya fue utilizado.', 'code_used');
+      if (!vc) throw new HttpError(404, 'code_invalid');
+      if (vc.used) throw new HttpError(409, 'code_used');
 
       const r = await db.query<ElectionRow>(
         `SELECT e.*, o.org_name FROM elections e JOIN organizers o ON o.id = e.organizer_id WHERE e.id = $1`,
@@ -184,7 +184,7 @@ export function publicRouter(db: Db): Router {
           [codeHash],
         );
         const vc = found.rows[0];
-        if (!vc) throw new HttpError(404, 'Ese código no existe.', 'code_invalid');
+        if (!vc) throw new HttpError(404, 'code_invalid');
 
         // Bloquear la votación serializa votos, cierre y auditoría.
         const election = await lockElection(q, vc.election_id);
@@ -194,15 +194,11 @@ export function publicRouter(db: Db): Router {
           'UPDATE voting_codes SET used = true WHERE code_hash = $1 AND used = false',
           [codeHash],
         );
-        if (claim.rowCount === 0) throw new HttpError(409, 'Este código ya fue utilizado.', 'code_used');
+        if (claim.rowCount === 0) throw new HttpError(409, 'code_used');
 
         const status = statusOf(election);
         if (status !== 'open') {
-          throw new HttpError(
-            409,
-            status === 'scheduled' ? 'La votación aún no ha abierto.' : 'La votación ya cerró.',
-            `election_${status}`,
-          );
+          throw new HttpError(409, status === 'scheduled' ? 'election_scheduled' : 'election_closed');
         }
 
         if (candidateId) {
@@ -210,7 +206,7 @@ export function publicRouter(db: Db): Router {
             candidateId,
             election.id,
           ]);
-          if (c.rowCount === 0) throw new HttpError(400, 'Esa opción no pertenece a esta votación.');
+          if (c.rowCount === 0) throw new HttpError(400, 'bad_option');
         }
 
         const receipt = generateReceipt();

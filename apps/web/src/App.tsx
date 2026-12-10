@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from './components/Layout';
+import { useI18n } from './i18n';
 import { RequireAuth } from './lib/auth';
 import Landing from './pages/Landing';
 
@@ -14,25 +15,29 @@ const EditElection = lazy(() => import('./pages/EditElection'));
 const ManageElection = lazy(() => import('./pages/ManageElection'));
 
 function NotFound() {
+  const { t } = useI18n();
   return (
     <PublicLayout>
       <div className="glass card center-card">
-        <p className="eyebrow">Error 404</p>
-        <h1>Señal perdida</h1>
-        <p className="muted">Esta página no existe o fue movida.</p>
+        <p className="eyebrow">{t('nf.code')}</p>
+        <h1>{t('nf.title')}</h1>
+        <p className="muted">{t('nf.text')}</p>
         <Link className="btn btn-primary" to="/">
-          Volver al inicio
+          {t('nf.back')}
         </Link>
       </div>
     </PublicLayout>
   );
 }
 
-const Loading = () => (
-  <div className="boot-screen" aria-busy="true">
-    <div className="spinner" /> Cargando…
-  </div>
-);
+function Loading() {
+  const { t } = useI18n();
+  return (
+    <div className="boot-screen" aria-busy="true">
+      <div className="spinner" /> {t('app.loading')}
+    </div>
+  );
+}
 
 export default function App() {
   return (

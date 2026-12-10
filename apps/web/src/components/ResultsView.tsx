@@ -1,4 +1,5 @@
 import type { ElectionResults } from '@quorum/shared';
+import { useI18n } from '../i18n';
 import { percent } from '../lib/format';
 
 interface Props {
@@ -7,40 +8,40 @@ interface Props {
 }
 
 export function ResultsView({ results, position }: Props) {
+  const { t } = useI18n();
   const { candidates, blankVotes, totalVotes, winnerIds, isTie, totalCodes, usedCodes } = results;
   const winners = candidates.filter((c) => winnerIds.includes(c.id));
   const maxVotes = Math.max(1, ...candidates.map((c) => c.votes), blankVotes);
   const blankWins = totalVotes > 0 && winners.length > 0 && blankVotes > winners[0]!.votes;
+  const suffix = position ? ` · ${position}` : '';
 
   let banner: { title: string; subtitle: string } | null = null;
   if (totalVotes === 0) {
-    banner = { title: 'Sin votos emitidos', subtitle: 'Nadie votó durante el período de la elección.' };
+    banner = { title: t('res.none'), subtitle: t('res.noneText') };
   } else if (isTie) {
     banner = {
-      title: `Empate: ${winners.map((w) => w.name).join(' · ')}`,
-      subtitle: `${winners[0]!.votes} votos cada uno${position ? ` · ${position}` : ''}`,
+      title: t('res.tie', { names: winners.map((w) => w.name).join(' · ') }),
+      subtitle: t('res.tieSub', { n: winners[0]!.votes }) + suffix,
     };
   } else if (winners[0]) {
     banner = {
       title: winners[0].name,
-      subtitle: `${winners[0].votes} de ${totalVotes} votos (${percent(winners[0].votes, totalVotes)}%)${
-        position ? ` · ${position}` : ''
-      }`,
+      subtitle:
+        t('res.winnerSub', { n: winners[0].votes, total: totalVotes, pct: percent(winners[0].votes, totalVotes) }) +
+        suffix,
     };
   }
 
   const sorted = [...candidates].sort((a, b) => b.votes - a.votes);
 
   return (
-    <section className="results" aria-label="Resultados oficiales">
+    <section className="results" aria-label={t('res.aria')}>
       {banner && (
         <div className="winner glass">
-          <span className="eyebrow">{isTie ? 'Resultado' : totalVotes === 0 ? 'Resultado' : 'Ganador'}</span>
+          <span className="eyebrow">{isTie || totalVotes === 0 ? t('res.label') : t('res.labelWinner')}</span>
           <h3>{banner.title}</h3>
           <p>{banner.subtitle}</p>
-          {blankWins && (
-            <p className="note-warn">El voto en blanco superó al candidato con más votos.</p>
-          )}
+          {blankWins && <p className="note-warn">{t('res.blankBeat')}</p>}
         </div>
       )}
 
@@ -52,7 +53,7 @@ export function ResultsView({ results, position }: Props) {
               <div className="bar-head">
                 <span className="bar-name">
                   {c.name}
-                  {isWinner && <em className="chip chip-win">{isTie ? 'Empate' : 'Ganador'}</em>}
+                  {isWinner && <em className="chip chip-win">{isTie ? t('res.chipTie') : t('res.chipWinner')}</em>}
                 </span>
                 <span className="bar-val">
                   <strong>{c.votes}</strong> · {percent(c.votes, totalVotes)}%
@@ -66,7 +67,7 @@ export function ResultsView({ results, position }: Props) {
         })}
         <div className="bar-row is-blank">
           <div className="bar-head">
-            <span className="bar-name">Voto en blanco</span>
+            <span className="bar-name">{t('res.blank')}</span>
             <span className="bar-val">
               <strong>{blankVotes}</strong> · {percent(blankVotes, totalVotes)}%
             </span>
@@ -79,15 +80,15 @@ export function ResultsView({ results, position }: Props) {
 
       <dl className="stats">
         <div>
-          <dt>Votos emitidos</dt>
+          <dt>{t('res.total')}</dt>
           <dd>{totalVotes}</dd>
         </div>
         <div>
-          <dt>Habilitados</dt>
+          <dt>{t('res.eligible')}</dt>
           <dd>{totalCodes}</dd>
         </div>
         <div>
-          <dt>Participación</dt>
+          <dt>{t('res.turnout')}</dt>
           <dd>{percent(usedCodes, totalCodes)}%</dd>
         </div>
       </dl>

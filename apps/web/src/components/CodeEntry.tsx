@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { formatCode, isValidCodeShape, normalizeCode } from '@quorum/shared';
+import { useI18n } from '../i18n';
 import { ApiError, api, type LookupResult } from '../lib/api';
 
 interface Props {
@@ -9,7 +10,8 @@ interface Props {
   onResolved: (code: string, result: LookupResult) => void;
 }
 
-export function CodeEntry({ expectSlug, buttonLabel = 'Continuar', onResolved }: Props) {
+export function CodeEntry({ expectSlug, buttonLabel, onResolved }: Props) {
+  const { t } = useI18n();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -18,19 +20,19 @@ export function CodeEntry({ expectSlug, buttonLabel = 'Continuar', onResolved }:
     e.preventDefault();
     setError(null);
     if (!isValidCodeShape(value)) {
-      setError('El código tiene 12 caracteres (letras y números), por ejemplo K7QM-4XD9-2HTB.');
+      setError(t('code.errShape'));
       return;
     }
     setBusy(true);
     try {
       const result = await api.lookupCode(value);
       if (expectSlug && result.slug !== expectSlug) {
-        setError('Este código pertenece a otra votación. Usa el enlace que te compartió el organizador.');
+        setError(t('code.errOther'));
         return;
       }
       onResolved(formatCode(value), result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo validar el código.');
+      setError(err instanceof ApiError ? err.message : t('code.errGeneric'));
     } finally {
       setBusy(false);
     }
@@ -39,7 +41,7 @@ export function CodeEntry({ expectSlug, buttonLabel = 'Continuar', onResolved }:
   return (
     <form className="code-form" onSubmit={submit} noValidate>
       <label htmlFor="code-input" className="label">
-        Código de votación
+        {t('code.label')}
       </label>
       <div className="code-row">
         <input
@@ -58,7 +60,7 @@ export function CodeEntry({ expectSlug, buttonLabel = 'Continuar', onResolved }:
           aria-describedby={error ? 'code-error' : undefined}
         />
         <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? 'Validando…' : buttonLabel}
+          {busy ? t('code.checking') : (buttonLabel ?? t('code.continue'))}
         </button>
       </div>
       {error && (

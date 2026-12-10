@@ -1,60 +1,71 @@
 # Quorum
 
-Plataforma de votaciones para cualquier organización: universidades, empresas, juntas, colectivos.
-El organizador crea la votación, recibe **un código único por votante** y las urnas abren y cierran solas.
-**Mientras las urnas están abiertas nadie ve quién va ganando**, ni siquiera el organizador.
+[English](README.md) · [Español](README.es.md)
+
+A voting platform for any organization: universities, companies, boards, collectives.
+The organizer creates the election, receives **one unique code per voter**, and the polls open and close on their own.
+**While the polls are open nobody can see who is ahead**, not even the organizer.
 
 - Frontend: React + TypeScript (Vite)
 - Backend: Node + Express + TypeScript
-- Base de datos: PostgreSQL (en desarrollo, si no hay `DATABASE_URL`, usa PGlite, un PostgreSQL embebido)
+- Database: PostgreSQL (in development, with no `DATABASE_URL`, it uses PGlite, an embedded PostgreSQL)
+- Languages: English and Spanish, with a switcher in the header (the choice is remembered; the default follows the browser)
 
-## Qué hace
+## What it does
 
-| Rol | Flujo |
+| Role | Flow |
 |---|---|
-| **Organizador** | Se registra, crea la votación (cargo, candidatos, apertura y cierre, cuántos votantes) y recibe los códigos. Los descarga en CSV, los copia o imprime tarjetas. |
-| **Votante** | Entra con su código, ve la cuenta regresiva, elige una opción (o voto en blanco), confirma y recibe un comprobante. |
-| **Público** | Con el enlace ve la cuenta regresiva en vivo, la participación y, al cierre, los resultados. |
+| **Organizer** | Signs up, creates the election (position, candidates, opening and closing times, number of voters) and receives the codes. Can copy them, download a CSV or print cut-out cards. |
+| **Voter** | Enters their code, sees the countdown, picks a candidate (or a blank vote), confirms and gets a receipt. |
+| **Public** | With the link, anyone sees the live countdown, the turnout and, once closed, the results. |
 
-## Cómo se protege el voto
+## How the vote is protected
 
-- **Un código, un voto.** El código se marca como usado con una operación atómica, así que dos solicitudes simultáneas no pueden gastarlo dos veces.
-- **Voto secreto.** En la base de datos solo se guarda el HMAC del código. La papeleta no guarda ni código, ni fecha, ni nada que la una con una persona.
-- **Resultados sellados.** La API responde 403 a `/results` hasta que la votación cierra. Es el servidor quien lo decide, no la interfaz.
-- **Cierre automático.** El estado se calcula por fechas (programada, abierta, cerrada). No hace falta ningún proceso programado.
-- **Auditoría encadenada.** Cada evento guarda el hash del anterior. Si alguien edita o borra un registro, el panel marca la cadena como alterada. Al cerrar se sella el conteo final.
-- **Comprobante.** Cada votante recibe un comprobante. Después del cierre puede verificar que su voto fue contado, sin revelar por quién votó.
-- **Fuerza bruta.** Los intentos fallidos de código y de login tienen límite por IP. Los códigos tienen 12 caracteres (unos 59 bits).
+- **One code, one vote.** The code is marked as used with an atomic update, so two simultaneous requests cannot spend it twice.
+- **Secret ballot.** The database only stores an HMAC of each code. A ballot stores no code, no timestamp and nothing that links it to a person.
+- **Sealed results.** The API answers 403 to `/results` until the election closes. The server decides this, not the UI.
+- **Automatic closing.** The state is computed from the dates (scheduled, open, closed). No scheduled job is needed.
+- **Chained audit log.** Every event stores the hash of the previous one. If someone edits or deletes a record, the dashboard flags the chain as tampered. When the election closes, the final tally is sealed in the chain.
+- **Receipt.** Every voter gets a receipt. After closing they can check that their vote was counted without revealing who they voted for.
+- **Brute force.** Failed code and login attempts are rate limited per IP. Codes have 12 characters (about 59 bits).
 
-Límites conocidos: si el organizador entrega dos códigos a la misma persona, el sistema no puede detectarlo. Esto es un proyecto de práctica y portafolio. Para una elección oficial hace falta una auditoría de seguridad externa.
+Known limits: if an organizer gives two codes to the same person, the system cannot detect it. This is a practice and portfolio project. A real, official election needs an external security audit.
 
-## Desarrollo
+## Languages
 
-Requiere Node 20 o superior.
+The UI is available in English and Spanish. The switcher (ES / EN) is in the header. The API also answers in the language the
+client asks for: the web app sends it in the `X-Lang` header, and `Accept-Language` is used as a fallback. To add a language:
+
+1. Add a catalog next to `apps/web/src/i18n/es.ts` and `en.ts`, and register it in `i18n/index.tsx` and `i18n/lang.ts`.
+2. Add the matching messages in `apps/api/src/i18n.ts`.
+
+## Development
+
+Requires Node 20 or newer.
 
 ```bash
 npm install
-npm run dev        # API en :4000 y web en http://localhost:5173
+npm run dev        # API on :4000 and web on http://localhost:5173
 ```
 
-Sin `DATABASE_URL`, los datos se guardan en `apps/api/.data/` (ignorado por git). Para usar PostgreSQL:
+Without `DATABASE_URL`, data is stored in `apps/api/.data/` (ignored by git). To use PostgreSQL:
 
 ```bash
-export DATABASE_URL=postgres://usuario:clave@localhost:5432/quorum
+export DATABASE_URL=postgres://user:password@localhost:5432/quorum
 npm run dev
 ```
 
-## Producción
+## Production
 
 ### Docker
 
 ```bash
-cp .env.example .env   # cambia los secretos (openssl rand -hex 48)
+cp .env.example .env   # change the secrets (openssl rand -hex 48)
 docker compose up --build
 # http://localhost:3000
 ```
 
-### Sin Docker
+### Without Docker
 
 ```bash
 npm ci
@@ -62,29 +73,29 @@ npm run build
 NODE_ENV=production DATABASE_URL=... JWT_SECRET=... CODE_PEPPER=... npm start
 ```
 
-| Variable | Descripción |
+| Variable | Description |
 |---|---|
-| `DATABASE_URL` | Conexión a PostgreSQL. |
-| `JWT_SECRET` | Firma de las sesiones del organizador (obligatoria en producción). |
-| `CODE_PEPPER` | Secreto para el hash de códigos y comprobantes (obligatoria). **No lo cambies** después de emitir códigos. |
-| `COOKIE_SECURE` | `true` si lo sirves por HTTPS (activa cookie `Secure` y HSTS). |
-| `TRUST_PROXY` | Número de proxies de confianza (para el límite de intentos por IP). |
-| `PORT` | Puerto, 4000 por defecto. |
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `JWT_SECRET` | Signs the organizer sessions (required in production). |
+| `CODE_PEPPER` | Secret used to hash codes and receipts (required). **Do not change it** after issuing codes. |
+| `COOKIE_SECURE` | `true` when served over HTTPS (enables the `Secure` cookie and HSTS). |
+| `TRUST_PROXY` | Number of trusted proxies (so the per-IP rate limit sees the real client IP). |
+| `PORT` | Port, 4000 by default. |
 
-## Estructura
+## Project layout
 
 ```
 Quorum/
 ├── apps/
-│   ├── api/        # Express + PostgreSQL (rutas, auditoría, códigos)
-│   └── web/        # React: landing, votación, papeleta y panel
+│   ├── api/        # Express + PostgreSQL (routes, audit log, codes)
+│   └── web/        # React: landing, election page, ballot and dashboard
 └── packages/
-    └── shared/     # tipos y utilidades compartidas
+    └── shared/     # shared types and helpers
 ```
 
-## Créditos
+## Credits
 
-Diseño inspirado en un centro de control espacial. No se usan modelos ni texturas de la NASA. Si se agregan,
-deben ir en `.glb` liviano y citarse aquí con nombre, URL y licencia.
+Visual style inspired by a space mission control room. No NASA models or textures are used. If any are added, they must be
+lightweight `.glb` files and be credited here with name, URL and license.
 
-Licencia: MIT.
+License: MIT.

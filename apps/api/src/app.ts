@@ -5,7 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import type { Db } from './db/index.js';
-import { errorHandler } from './lib/http.js';
+import { errorHandler, sendError } from './lib/http.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { publicRouter } from './routes/public.js';
@@ -46,7 +46,7 @@ export function createApp(db: Db) {
     const mutates = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     const hasBody = Number(req.headers['content-length'] ?? 0) > 0;
     if (mutates && hasBody && !req.is('application/json')) {
-      res.status(415).json({ error: 'Content-Type debe ser application/json' });
+      sendError(req, res, 415, 'unsupported_media');
       return;
     }
     next();
@@ -58,8 +58,8 @@ export function createApp(db: Db) {
   app.use('/api/auth', authRouter(db));
   app.use('/api/admin', adminRouter(db));
   app.use('/api/public', publicRouter(db));
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'No encontrado' });
+  app.use('/api', (req, res) => {
+    sendError(req, res, 404, 'not_found');
   });
 
   // En producción la API también sirve la web compilada.

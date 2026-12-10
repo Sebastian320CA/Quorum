@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { OrganizerDTO } from '@quorum/shared';
+import { useI18n } from '../i18n';
 import { api } from './api';
 
 interface AuthState {
@@ -52,7 +53,8 @@ export function useAuth(): AuthState {
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { organizer, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="boot-screen" aria-busy="true">Cargando…</div>;
+  const { t } = useI18n();
+  if (loading) return <div className="boot-screen" aria-busy="true">{t('app.loading')}</div>;
   if (!organizer) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
   return <>{children}</>;
 }

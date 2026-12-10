@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { PublicLayout } from '../components/Layout';
+import { useI18n } from '../i18n';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useDocumentTitle } from '../lib/hooks';
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const isRegister = mode === 'register';
-  useDocumentTitle(isRegister ? 'Crear cuenta · Quorum' : 'Ingresar · Quorum');
+  const { t } = useI18n();
+  useDocumentTitle(isRegister ? t('auth.docRegister') : t('auth.docLogin'));
   const { organizer, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,7 +32,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       else await login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo completar la solicitud.');
+      setError(err instanceof ApiError ? err.message : t('auth.errGeneric'));
     } finally {
       setBusy(false);
     }
@@ -40,26 +42,22 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     <PublicLayout>
       <section className="auth-wrap">
         <div className="glass card auth-card">
-          <p className="eyebrow">Panel de organizadores</p>
-          <h1>{isRegister ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1>
-          <p className="muted">
-            {isRegister
-              ? 'Registra tu organización para crear votaciones y generar códigos únicos.'
-              : 'Ingresa para gestionar tus votaciones.'}
-          </p>
+          <p className="eyebrow">{t('auth.eyebrow')}</p>
+          <h1>{isRegister ? t('auth.registerTitle') : t('auth.loginTitle')}</h1>
+          <p className="muted">{isRegister ? t('auth.registerText') : t('auth.loginText')}</p>
 
-          <form onSubmit={submit} className="form" noValidate={false}>
+          <form onSubmit={submit} className="form">
             {isRegister && (
               <div className="field">
                 <label className="label" htmlFor="org">
-                  Organización
+                  {t('auth.org')}
                 </label>
                 <input
                   id="org"
                   className="input"
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
-                  placeholder="Ej. Universidad Santo Tomás"
+                  placeholder={t('auth.orgPh')}
                   autoComplete="organization"
                   required
                   minLength={2}
@@ -69,7 +67,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             )}
             <div className="field">
               <label className="label" htmlFor="email">
-                Correo
+                {t('auth.email')}
               </label>
               <input
                 id="email"
@@ -77,14 +75,14 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="tu@organizacion.com"
+                placeholder={t('auth.emailPh')}
                 autoComplete="email"
                 required
               />
             </div>
             <div className="field">
               <label className="label" htmlFor="password">
-                Contraseña
+                {t('auth.password')}
               </label>
               <input
                 id="password"
@@ -92,7 +90,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isRegister ? 'Mínimo 8 caracteres' : '••••••••'}
+                placeholder={isRegister ? t('auth.passwordPhNew') : '••••••••'}
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
                 required
                 minLength={isRegister ? 8 : undefined}
@@ -104,18 +102,18 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               </p>
             )}
             <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
-              {busy ? 'Un momento…' : isRegister ? 'Crear cuenta' : 'Entrar al sistema'}
+              {busy ? t('auth.busy') : isRegister ? t('auth.submitRegister') : t('auth.submitLogin')}
             </button>
           </form>
 
           <p className="muted small center-text">
             {isRegister ? (
               <>
-                ¿Ya tienes cuenta? <Link to="/admin/login">Ingresa</Link>
+                {t('auth.haveAccount')} <Link to="/admin/login">{t('auth.signin')}</Link>
               </>
             ) : (
               <>
-                ¿Primera vez? <Link to="/admin/registro">Crea una cuenta</Link>
+                {t('auth.first')} <Link to="/admin/registro">{t('auth.create')}</Link>
               </>
             )}
           </p>

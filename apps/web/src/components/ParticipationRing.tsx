@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useI18n } from '../i18n';
 import { percent } from '../lib/format';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 /** Anillo de participación. Muestra cuántos han votado, nunca por quién. */
 export function ParticipationRing({ used, total, size = 168 }: Props) {
   const id = useId();
+  const { t } = useI18n();
   const pct = percent(used, total);
   const r = 70;
   const c = 2 * Math.PI * r;
@@ -17,7 +19,7 @@ export function ParticipationRing({ used, total, size = 168 }: Props) {
 
   return (
     <div className="ring" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 168 168" width={size} height={size} role="img" aria-label={`Participación ${pct}%`}>
+      <svg viewBox="0 0 168 168" width={size} height={size} role="img" aria-label={t('ring.aria', { pct })}>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#64d2ff" />
@@ -39,7 +41,7 @@ export function ParticipationRing({ used, total, size = 168 }: Props) {
       <div className="ring-center">
         <strong>{pct % 1 === 0 ? pct : pct.toFixed(1)}%</strong>
         <span>
-          {used} de {total}
+          {t('ring.of', { used, total })}
         </span>
       </div>
     </div>

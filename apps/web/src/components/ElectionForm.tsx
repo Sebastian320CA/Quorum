@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LIMITS, type ElectionInput } from '@quorum/shared';
+import { useI18n, type MessageKey } from '../i18n';
 import { fromLocalInput, toLocalInput } from '../lib/format';
 
 export interface ElectionFormValues {
@@ -31,12 +32,12 @@ export function defaultValues(): ElectionFormValues {
   };
 }
 
-const PRESETS: [string, number][] = [
-  ['1 hora', 1],
-  ['6 horas', 6],
-  ['1 día', 24],
-  ['3 días', 72],
-  ['1 semana', 168],
+const PRESETS: [MessageKey, number][] = [
+  ['form.p1h', 1],
+  ['form.p6h', 6],
+  ['form.p1d', 24],
+  ['form.p3d', 72],
+  ['form.p1w', 168],
 ];
 
 interface Props {
@@ -50,6 +51,7 @@ interface Props {
 }
 
 export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error, onSubmit }: Props) {
+  const { t } = useI18n();
   const [v, setV] = useState(initial);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -74,10 +76,10 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
     const candidates = v.candidates
       .map((c) => ({ name: c.name.trim(), description: c.description.trim() }))
       .filter((c) => c.name);
-    if (candidates.length < 1) return setLocalError('Agrega al menos un candidato con nombre.');
-    if (!v.startsAt || !v.endsAt) return setLocalError('Indica las fechas de apertura y cierre.');
-    if (new Date(v.endsAt) <= new Date(v.startsAt)) return setLocalError('El cierre debe ser posterior a la apertura.');
-    if (new Date(v.endsAt) <= new Date()) return setLocalError('La fecha de cierre ya pasó.');
+    if (candidates.length < 1) return setLocalError(t('form.errCand'));
+    if (!v.startsAt || !v.endsAt) return setLocalError(t('form.errDates'));
+    if (new Date(v.endsAt) <= new Date(v.startsAt)) return setLocalError(t('form.errOrder'));
+    if (new Date(v.endsAt) <= new Date()) return setLocalError(t('form.errPast'));
     onSubmit(
       {
         title: v.title.trim(),
@@ -96,17 +98,17 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
   return (
     <form className="form glass card form-card" onSubmit={submit}>
       <fieldset className="fieldset" disabled={busy}>
-        <legend>La votación</legend>
+        <legend>{t('form.legendElection')}</legend>
         <div className="field">
           <label className="label" htmlFor="title">
-            Título
+            {t('form.title')}
           </label>
           <input
             id="title"
             className="input"
             value={v.title}
             onChange={(e) => set('title', e.target.value)}
-            placeholder="Ej. Elección de representante estudiantil 2027"
+            placeholder={t('form.titlePh')}
             required
             minLength={3}
             maxLength={120}
@@ -114,14 +116,14 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
         </div>
         <div className="field">
           <label className="label" htmlFor="position">
-            Cargo o decisión
+            {t('form.position')}
           </label>
           <input
             id="position"
             className="input"
             value={v.position}
             onChange={(e) => set('position', e.target.value)}
-            placeholder="Ej. Representante al Consejo Académico"
+            placeholder={t('form.positionPh')}
             required
             minLength={2}
             maxLength={120}
@@ -129,7 +131,7 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
         </div>
         <div className="field">
           <label className="label" htmlFor="description">
-            Descripción <span className="optional">(opcional)</span>
+            {t('form.description')} <span className="optional">{t('form.optional')}</span>
           </label>
           <textarea
             id="description"
@@ -138,17 +140,17 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
             value={v.description}
             onChange={(e) => set('description', e.target.value)}
             maxLength={1000}
-            placeholder="Contexto que los votantes deben conocer"
+            placeholder={t('form.descPh')}
           />
         </div>
       </fieldset>
 
       <fieldset className="fieldset" disabled={busy}>
-        <legend>Cronograma</legend>
+        <legend>{t('form.legendSchedule')}</legend>
         <div className="grid-2 tight">
           <div className="field">
             <label className="label" htmlFor="starts">
-              Apertura de urnas
+              {t('form.opens')}
             </label>
             <input
               id="starts"
@@ -161,7 +163,7 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
           </div>
           <div className="field">
             <label className="label" htmlFor="ends">
-              Cierre de urnas
+              {t('form.closes')}
             </label>
             <input
               id="ends"
@@ -173,21 +175,19 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
             />
           </div>
         </div>
-        <div className="presets" role="group" aria-label="Duración rápida">
-          <span className="muted small">Duración:</span>
+        <div className="presets" role="group" aria-label={t('form.durationAria')}>
+          <span className="muted small">{t('form.duration')}</span>
           {PRESETS.map(([label, hours]) => (
             <button type="button" className="chip chip-btn" key={label} onClick={() => applyPreset(hours)}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
-        <p className="muted small">
-          Las urnas abren y cierran solas a esas horas. No necesitas hacer nada más. Hora de tu dispositivo.
-        </p>
+        <p className="muted small">{t('form.autoNote')}</p>
       </fieldset>
 
       <fieldset className="fieldset" disabled={busy}>
-        <legend>Candidatos</legend>
+        <legend>{t('form.legendCandidates')}</legend>
         {v.candidates.map((c, i) => (
           <div className="cand-edit" key={i}>
             <span className="cand-index">{String(i + 1).padStart(2, '0')}</span>
@@ -196,16 +196,16 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
                 className="input"
                 value={c.name}
                 onChange={(e) => setCandidate(i, 'name', e.target.value)}
-                placeholder="Nombre del candidato"
-                aria-label={`Nombre del candidato ${i + 1}`}
+                placeholder={t('form.candNamePh')}
+                aria-label={t('form.candNameAria', { n: i + 1 })}
                 maxLength={100}
               />
               <input
                 className="input"
                 value={c.description}
                 onChange={(e) => setCandidate(i, 'description', e.target.value)}
-                placeholder="Descripción breve (opcional)"
-                aria-label={`Descripción del candidato ${i + 1}`}
+                placeholder={t('form.candDescPh')}
+                aria-label={t('form.candDescAria', { n: i + 1 })}
                 maxLength={300}
               />
             </div>
@@ -214,7 +214,7 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
               className="icon-btn"
               onClick={() => set('candidates', v.candidates.filter((_, idx) => idx !== i))}
               disabled={v.candidates.length <= 1}
-              aria-label={`Quitar candidato ${i + 1}`}
+              aria-label={t('form.remove', { n: i + 1 })}
             >
               ✕
             </button>
@@ -226,17 +226,17 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
           disabled={v.candidates.length >= LIMITS.maxCandidates}
           onClick={() => set('candidates', [...v.candidates, { name: '', description: '' }])}
         >
-          + Agregar candidato
+          {t('form.addCand')}
         </button>
-        <p className="muted small">El voto en blanco se agrega automáticamente.</p>
+        <p className="muted small">{t('form.blankNote')}</p>
       </fieldset>
 
       {withVoterCount && (
         <fieldset className="fieldset" disabled={busy}>
-          <legend>Votantes</legend>
+          <legend>{t('form.legendVoters')}</legend>
           <div className="field">
             <label className="label" htmlFor="voters">
-              ¿Cuántas personas van a votar?
+              {t('form.howMany')}
             </label>
             <input
               id="voters"
@@ -250,8 +250,7 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
               required
             />
             <p className="muted small">
-              Generaremos {Number.isFinite(v.voterCount) && v.voterCount > 0 ? v.voterCount : 'N'} códigos únicos e
-              irrepetibles, uno por votante. Los verás una sola vez al crear la votación.
+              {t('form.codesNote', { n: Number.isFinite(v.voterCount) && v.voterCount > 0 ? v.voterCount : 'N' })}
             </p>
           </div>
         </fieldset>
@@ -264,7 +263,7 @@ export function ElectionForm({ initial, withVoterCount, submitLabel, busy, error
       )}
       <div className="btn-row">
         <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
-          {busy ? 'Guardando…' : submitLabel}
+          {busy ? t('form.saving') : submitLabel}
         </button>
       </div>
     </form>

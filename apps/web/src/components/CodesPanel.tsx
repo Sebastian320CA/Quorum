@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { copyText, downloadFile, formatDateTime } from '../lib/format';
+import { useI18n } from '../i18n';
+import { copyText, downloadFile } from '../lib/format';
 
 interface Props {
   codes: string[];
@@ -12,6 +13,7 @@ interface Props {
  * después de confirmar, no hay forma de volver a verlos.
  */
 export function CodesPanel({ codes, election, onAcknowledge }: Props) {
+  const { t, fmt } = useI18n();
   const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const link = `${window.location.origin}/e/${election.slug}`;
@@ -23,35 +25,34 @@ export function CodesPanel({ codes, election, onAcknowledge }: Props) {
 
   const downloadCsv = () =>
     downloadFile(
-      `codigos-${election.slug}.csv`,
-      ['numero,codigo,enlace', ...codes.map((c, i) => `${i + 1},${c},${link}`)].join('\n'),
+      `${t('codes.csvName')}-${election.slug}.csv`,
+      [t('codes.csvHeader'), ...codes.map((c, i) => `${i + 1},${c},${link}`)].join('\n'),
       'text/csv',
     );
 
   return (
     <>
-      <section className="glass card codes-panel no-print" aria-label="Códigos de votación">
+      <section className="glass card codes-panel no-print" aria-label={t('codes.aria')}>
         <div className="codes-head">
           <div>
-            <p className="eyebrow">Códigos de votación</p>
-            <h2>{codes.length} códigos únicos listos para repartir</h2>
+            <p className="eyebrow">{t('codes.eyebrow')}</p>
+            <h2>{t('codes.heading', { n: codes.length })}</h2>
           </div>
           <div className="btn-row">
             <button className="btn btn-ghost btn-sm" onClick={copyAll}>
-              {copied ? '¡Copiados!' : 'Copiar todos'}
+              {copied ? t('codes.copiedAll') : t('codes.copyAll')}
             </button>
             <button className="btn btn-ghost btn-sm" onClick={downloadCsv}>
-              Descargar CSV
+              {t('codes.csv')}
             </button>
             <button className="btn btn-ghost btn-sm" onClick={() => window.print()}>
-              Imprimir tarjetas
+              {t('codes.print')}
             </button>
           </div>
         </div>
 
         <p className="notice" role="note">
-          <strong>Guárdalos ahora.</strong> Por seguridad Quorum solo conserva una huella de cada código, así que
-          después no podrás volver a verlos. Si se pierden, puedes generar códigos nuevos.
+          <strong>{t('codes.noticeStrong')}</strong> {t('codes.notice')}
         </p>
 
         <ul className="code-grid">
@@ -65,10 +66,10 @@ export function CodesPanel({ codes, election, onAcknowledge }: Props) {
 
         <label className="check-row">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-          <span>Ya guardé o entregué los códigos</span>
+          <span>{t('codes.saved')}</span>
         </label>
         <button className="btn btn-primary" disabled={!confirmed} onClick={onAcknowledge}>
-          Ocultar códigos
+          {t('codes.hide')}
         </button>
       </section>
 
@@ -78,12 +79,12 @@ export function CodesPanel({ codes, election, onAcknowledge }: Props) {
           <div className="ticket" key={c}>
             <div className="ticket-org">{election.organization}</div>
             <div className="ticket-title">{election.title}</div>
-            <div className="ticket-label">Tu código de votación (uso único)</div>
+            <div className="ticket-label">{t('ticket.label')}</div>
             <div className="ticket-code">{c}</div>
             <div className="ticket-foot">
-              Vota en <strong>{link}</strong>
+              {t('ticket.voteAt')} <strong>{link}</strong>
               <br />
-              Del {formatDateTime(election.startsAt)} al {formatDateTime(election.endsAt)}
+              {t('ticket.range', { from: fmt.dateTime(election.startsAt), to: fmt.dateTime(election.endsAt) })}
             </div>
           </div>
         ))}

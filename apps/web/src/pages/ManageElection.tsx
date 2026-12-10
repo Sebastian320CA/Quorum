@@ -8,42 +8,48 @@ import { AdminLayout } from '../components/Layout';
 import { ParticipationRing } from '../components/ParticipationRing';
 import { ResultsView } from '../components/ResultsView';
 import { StatusBadge } from '../components/StatusBadge';
+import { Rich, useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
-import { copyText, formatDateTime } from '../lib/format';
+import { copyText } from '../lib/format';
 import { useDocumentTitle, useNow } from '../lib/hooks';
 import { clearPendingCodes, loadPendingCodes, savePendingCodes } from '../lib/pending-codes';
 
-const EVENT_LABELS: Record<string, (d: Record<string, unknown>) => string> = {
-  election_created: (d) => `Votación creada con ${d.candidates ?? '?'} candidatos`,
-  election_updated: () => 'Configuración editada antes de la apertura',
-  codes_issued: (d) => `${d.count ?? '?'} códigos emitidos`,
-  vote_cast: () => 'Voto emitido',
-  election_closed: (d) => (d.reason === 'manual' ? 'Urnas cerradas por el organizador' : 'Urnas cerradas por fecha'),
-};
-
 function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean }) {
+  const { t, fmt } = useI18n();
   const [showAll, setShowAll] = useState(false);
   const interesting = entries.filter((e) => e.event !== 'vote_cast');
   const votes = entries.length - interesting.length;
   const list = showAll ? entries : interesting;
 
+  const label = (e: AuditEntry): string => {
+    switch (e.event) {
+      case 'election_created':
+        return t('audit.created', { n: String(e.detail.candidates ?? '?') });
+      case 'election_updated':
+        return t('audit.updated');
+      case 'codes_issued':
+        return t('audit.codes', { n: String(e.detail.count ?? '?') });
+      case 'vote_cast':
+        return t('audit.vote');
+      case 'election_closed':
+        return e.detail.reason === 'manual' ? t('audit.closedManual') : t('audit.closedScheduled');
+      default:
+        return e.event;
+    }
+  };
+
   return (
-    <section className="glass card" aria-label="Auditoría">
+    <section className="glass card" aria-label={t('audit.title')}>
       <div className="audit-head">
-        <h2 className="card-title">Registro de auditoría</h2>
-        <span className={`chip ${valid ? 'chip-ok' : 'chip-bad'}`}>
-          {valid ? '✓ Cadena íntegra' : '⚠ Cadena alterada'}
-        </span>
+        <h2 className="card-title">{t('audit.title')}</h2>
+        <span className={`chip ${valid ? 'chip-ok' : 'chip-bad'}`}>{valid ? t('audit.valid') : t('audit.broken')}</span>
       </div>
-      <p className="muted small">
-        Cada evento incluye la huella del anterior. Si alguien modifica o borra un registro, la cadena se rompe y se
-        detecta aquí. Los votos aparecen sin ningún dato que los identifique.
-      </p>
+      <p className="muted small">{t('audit.note')}</p>
       <ol className="audit-list">
         {list.map((e) => (
           <li key={e.id}>
-            <span className="audit-time">{formatDateTime(e.createdAt)}</span>
-            <span className="audit-text">{(EVENT_LABELS[e.event] ?? (() => e.event))(e.detail)}</span>
+            <span className="audit-time">{fmt.dateTime(e.createdAt)}</span>
+            <span className="audit-text">{label(e)}</span>
             <code className="audit-hash" title={e.hash}>
               {e.hash.slice(0, 10)}
             </code>
@@ -52,7 +58,7 @@ function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean 
       </ol>
       {votes > 0 && (
         <button className="btn btn-ghost btn-sm" onClick={() => setShowAll((s) => !s)}>
-          {showAll ? 'Ocultar votos individuales' : `Mostrar ${votes} votos emitidos en el registro`}
+          {showAll ? t('audit.hideVotes') : t('audit.showVotes', { n: votes })}
         </button>
       )}
     </section>
@@ -62,6 +68,7 @@ function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean 
 export default function ManageElection() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t, fmt } = useI18n();
   const [detail, setDetail] = useState<AdminElectionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>(() => (id ? loadPendingCodes(id) : []));
@@ -72,7 +79,7 @@ export default function ManageElection() {
   const [copied, setCopied] = useState(false);
   const now = useNow(0, 500);
 
-  useDocumentTitle(detail ? `${detail.title} · Quorum` : 'Votación · Quorum');
+  useDocumentTitle(detail ? `${detail.title} · Quorum` : t('m.docDefault'));
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -80,8 +87,9 @@ export default function ManageElection() {
       setDetail(await api.getElection(id));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo cargar la votación.');
+      setError(e instanceof ApiError ? e.message : t('m.loadErr'));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -92,8 +100,8 @@ export default function ManageElection() {
   const status = detail ? computeStatus(detail.startsAt, detail.endsAt, detail.closedAt, now) : null;
   useEffect(() => {
     if (!detail || detail.status === 'closed') return;
-    const t = setInterval(() => void load(), 5000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void load(), 5000);
+    return () => clearInterval(timer);
   }, [detail, load]);
   // Y al cruzar apertura/cierre.
   useEffect(() => {
@@ -104,10 +112,10 @@ export default function ManageElection() {
     return (
       <AdminLayout>
         <div className="glass card center-card">
-          <h1>No disponible</h1>
+          <h1>{t('m.unavailable')}</h1>
           <p className="muted">{error}</p>
           <Link className="btn btn-primary" to="/admin">
-            Volver al panel
+            {t('m.backPanel')}
           </Link>
         </div>
       </AdminLayout>
@@ -117,7 +125,7 @@ export default function ManageElection() {
     return (
       <AdminLayout>
         <div className="center-msg">
-          <div className="spinner" /> Cargando…
+          <div className="spinner" /> {t('app.loading')}
         </div>
       </AdminLayout>
     );
@@ -127,6 +135,8 @@ export default function ManageElection() {
   const target = status === 'scheduled' ? Date.parse(detail.startsAt) : Date.parse(detail.endsAt);
   const offsetMs = Date.parse(detail.serverTime) - Date.now();
   const pendingCodes = detail.totalCodes - detail.usedCodes;
+  const countdownLabel =
+    status === 'scheduled' ? t('ep.cdScheduled') : status === 'open' ? t('ep.cdOpen') : t('ep.cdClosed');
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -134,7 +144,7 @@ export default function ManageElection() {
     try {
       await fn();
     } catch (e) {
-      setActionError(e instanceof ApiError ? e.message : 'No se pudo completar la acción.');
+      setActionError(e instanceof ApiError ? e.message : t('m.actionErr'));
     } finally {
       setBusy(false);
       setDialog(null);
@@ -157,7 +167,7 @@ export default function ManageElection() {
         <div className="page-head">
           <div>
             <Link to="/admin" className="back-link">
-              ← Mis votaciones
+              {t('m.back')}
             </Link>
             <h1>{detail.title}</h1>
             <div className="head-meta">
@@ -169,16 +179,16 @@ export default function ManageElection() {
             {status === 'scheduled' && (
               <>
                 <Link className="btn btn-ghost" to={`/admin/votaciones/${id}/editar`}>
-                  Editar
+                  {t('m.edit')}
                 </Link>
                 <button className="btn btn-ghost btn-danger-ghost" onClick={() => setDialog('delete')}>
-                  Eliminar
+                  {t('m.delete')}
                 </button>
               </>
             )}
             {status === 'open' && (
               <button className="btn btn-danger" onClick={() => setDialog('close')}>
-                Cerrar urnas ahora
+                {t('m.closeNow')}
               </button>
             )}
           </div>
@@ -190,10 +200,10 @@ export default function ManageElection() {
           </p>
         )}
 
-        <section className="glass card share" aria-label="Enlace para votantes">
+        <section className="glass card share" aria-label={t('m.shareTitle')}>
           <div>
-            <h2 className="card-title">Enlace para votantes</h2>
-            <p className="muted small">Compártelo junto con los códigos. Cada persona usa su propio código.</p>
+            <h2 className="card-title">{t('m.shareTitle')}</h2>
+            <p className="muted small">{t('m.shareNote')}</p>
           </div>
           <div className="share-row">
             <code className="share-link">{link}</code>
@@ -204,10 +214,10 @@ export default function ManageElection() {
                 setTimeout(() => setCopied(false), 1800);
               }}
             >
-              {copied ? '¡Copiado!' : 'Copiar'}
+              {copied ? t('m.copied') : t('m.copy')}
             </button>
             <a className="btn btn-ghost btn-sm" href={link} target="_blank" rel="noreferrer">
-              Abrir
+              {t('m.open')}
             </a>
           </div>
         </section>
@@ -225,62 +235,57 @@ export default function ManageElection() {
       )}
 
       <div className="no-print">
-        <section className="glass mission" aria-label="Estado de la misión">
-          <p className="mission-label">
-            {status === 'scheduled' ? 'Apertura de urnas en' : status === 'open' ? 'Cierre de urnas en' : 'Votación finalizada'}
-          </p>
+        <section className="glass mission" aria-label={t('m.missionAria')}>
+          <p className="mission-label">{countdownLabel}</p>
           {status !== 'closed' ? (
             <Countdown target={target} offsetMs={offsetMs} warnLast={status === 'open'} />
           ) : (
             <p className="closed-note">
-              Cerró el <strong>{formatDateTime(detail.closedAt ?? detail.endsAt)}</strong>
+              <Rich k="m.closedOn" p={{ date: fmt.dateTime(detail.closedAt ?? detail.endsAt) }} />
             </p>
           )}
           <dl className="timeline">
             <div>
-              <dt>Apertura</dt>
-              <dd>{formatDateTime(detail.startsAt)}</dd>
+              <dt>{t('ep.opens')}</dt>
+              <dd>{fmt.dateTime(detail.startsAt)}</dd>
             </div>
             <div>
-              <dt>Cierre</dt>
-              <dd>{formatDateTime(detail.endsAt)}</dd>
+              <dt>{t('ep.closes')}</dt>
+              <dd>{fmt.dateTime(detail.endsAt)}</dd>
             </div>
           </dl>
         </section>
 
         <div className="grid-2 align-start">
-          <section className="glass card ring-card" aria-label="Participación">
-            <h2 className="card-title">Participación</h2>
+          <section className="glass card ring-card" aria-label={t('m.participation')}>
+            <h2 className="card-title">{t('m.participation')}</h2>
             <ParticipationRing used={detail.usedCodes} total={detail.totalCodes} />
             <dl className="stats">
               <div>
-                <dt>Emitidos</dt>
+                <dt>{t('m.issued')}</dt>
                 <dd>{detail.totalCodes}</dd>
               </div>
               <div>
-                <dt>Han votado</dt>
+                <dt>{t('m.voted')}</dt>
                 <dd>{detail.usedCodes}</dd>
               </div>
               <div>
-                <dt>Pendientes</dt>
+                <dt>{t('m.pending')}</dt>
                 <dd>{pendingCodes}</dd>
               </div>
             </dl>
           </section>
 
-          <section className="glass card" aria-label="Códigos">
-            <h2 className="card-title">Códigos de votación</h2>
+          <section className="glass card" aria-label={t('m.codesTitle')}>
+            <h2 className="card-title">{t('m.codesTitle')}</h2>
             {status === 'closed' ? (
-              <p className="muted">La votación cerró, ya no se pueden emitir más códigos.</p>
+              <p className="muted">{t('m.codesClosed')}</p>
             ) : (
               <>
-                <p className="muted small">
-                  ¿Se perdió uno o se suman más votantes? Genera códigos nuevos. Los anteriores siguen siendo
-                  válidos.
-                </p>
+                <p className="muted small">{t('m.codesMore')}</p>
                 <form className="inline-form" onSubmit={addCodes}>
                   <label className="sr-only" htmlFor="extra">
-                    Cantidad de códigos nuevos
+                    {t('m.extraLabel')}
                   </label>
                   <input
                     id="extra"
@@ -293,20 +298,19 @@ export default function ManageElection() {
                     required
                   />
                   <button className="btn btn-ghost" type="submit" disabled={busy}>
-                    Generar códigos
+                    {t('m.generate')}
                   </button>
                 </form>
               </>
             )}
             <div className="notice subtle">
-              <strong>Los códigos no se pueden volver a ver.</strong> Solo guardamos su huella para que nadie, ni
-              siquiera el equipo de Quorum, pueda votar con ellos.
+              <Rich k="m.noReveal" />
             </div>
           </section>
         </div>
 
-        <section className="glass card" aria-label="Candidatos">
-          <h2 className="card-title">Candidatos</h2>
+        <section className="glass card" aria-label={t('m.candidates')}>
+          <h2 className="card-title">{t('m.candidates')}</h2>
           <ul className="cand-list">
             {detail.candidates.map((c, i) => (
               <li key={c.id}>
@@ -320,8 +324,8 @@ export default function ManageElection() {
           </ul>
         </section>
 
-        <section className="section" aria-label="Resultados">
-          <h2 className="section-title">Resultados</h2>
+        <section className="section" aria-label={t('m.results')}>
+          <h2 className="section-title">{t('m.results')}</h2>
           {status === 'closed' && detail.results ? (
             <ResultsView results={detail.results} position={detail.position} />
           ) : (
@@ -329,11 +333,8 @@ export default function ManageElection() {
               <div className="lock" aria-hidden="true">
                 🔒
               </div>
-              <h3>Resultados sellados</h3>
-              <p className="muted">
-                Se revelan automáticamente cuando cierren las urnas. Hasta entonces nadie puede ver quién va
-                ganando, tampoco tú. Así se evita influir en los votantes.
-              </p>
+              <h3>{t('m.sealedTitle')}</h3>
+              <p className="muted">{t('m.sealedText')}</p>
             </div>
           )}
         </section>
@@ -343,23 +344,25 @@ export default function ManageElection() {
 
       {dialog === 'close' && (
         <ConfirmDialog
-          title="¿Cerrar las urnas ahora?"
-          confirmLabel="Cerrar y publicar resultados"
+          title={t('m.dlgCloseTitle')}
+          confirmLabel={t('m.dlgCloseConfirm')}
           danger
           busy={busy}
           onCancel={() => setDialog(null)}
-          onConfirm={() => run(async () => void (await api.closeElection(id), await load()))}
+          onConfirm={() =>
+            run(async () => {
+              await api.closeElection(id);
+              await load();
+            })
+          }
         >
-          <p>
-            Nadie más podrá votar y los resultados se publicarán de inmediato. Hay {pendingCodes} códigos sin usar.
-            Esta acción no se puede deshacer.
-          </p>
+          <p>{t('m.dlgCloseText', { n: pendingCodes })}</p>
         </ConfirmDialog>
       )}
       {dialog === 'delete' && (
         <ConfirmDialog
-          title="¿Eliminar esta votación?"
-          confirmLabel="Eliminar"
+          title={t('m.dlgDeleteTitle')}
+          confirmLabel={t('m.dlgDeleteConfirm')}
           danger
           busy={busy}
           onCancel={() => setDialog(null)}
@@ -371,7 +374,7 @@ export default function ManageElection() {
             })
           }
         >
-          <p>Se borrarán los candidatos y los códigos. Los códigos ya repartidos dejarán de funcionar.</p>
+          <p>{t('m.dlgDeleteText')}</p>
         </ConfirmDialog>
       )}
     </AdminLayout>

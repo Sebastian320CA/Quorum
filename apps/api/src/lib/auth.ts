@@ -40,7 +40,7 @@ export function readSession(req: Request): string | null {
 
 export const requireAuth: RequestHandler = (req, _res, next) => {
   const id = readSession(req);
-  if (!id) return next(new HttpError(401, 'Inicia sesión para continuar', 'unauthorized'));
+  if (!id) return next(new HttpError(401, 'unauthorized'));
   req.organizerId = id;
   next();
 };

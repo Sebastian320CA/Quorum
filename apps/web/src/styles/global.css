@@ -706,6 +706,38 @@ input[type='datetime-local'] {
   border-color: rgba(255, 69, 58, 0.5);
 }
 
+/* ---------- Selector de idioma ---------- */
+
+.lang-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.lang-switch button {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.lang-switch button:hover {
+  color: var(--text);
+}
+.lang-switch button.active {
+  background: var(--blue);
+  color: #fff;
+}
+
 /* ---------- Landing ---------- */
 
 .hero {
@@ -1546,4 +1578,11 @@ input[type='datetime-local'] {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Los bloques envueltos en .no-print (panel de gestión) conservan el mismo ritmo vertical. */
+.page > div.no-print {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }

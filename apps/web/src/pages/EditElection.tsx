@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AdminLayout } from '../components/Layout';
 import { ElectionForm, type ElectionFormValues } from '../components/ElectionForm';
+import { useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { toLocalInput } from '../lib/format';
 import { useDocumentTitle } from '../lib/hooks';
 
 export default function EditElection() {
-  useDocumentTitle('Editar votación · Quorum');
+  const { t } = useI18n();
+  useDocumentTitle(t('edit.docTitle'));
   const { id } = useParams();
   const navigate = useNavigate();
   const [initial, setInitial] = useState<ElectionFormValues | null>(null);
@@ -21,7 +23,7 @@ export default function EditElection() {
       .getElection(id)
       .then((e) => {
         if (e.status !== 'scheduled') {
-          setLoadError('Solo puedes editar una votación antes de que abran las urnas.');
+          setLoadError(t('edit.onlyScheduled'));
           return;
         }
         setInitial({
@@ -34,31 +36,32 @@ export default function EditElection() {
           candidates: e.candidates.map((c) => ({ name: c.name, description: c.description })),
         });
       })
-      .catch((err) => setLoadError(err instanceof ApiError ? err.message : 'No se pudo cargar.'));
+      .catch((err) => setLoadError(err instanceof ApiError ? err.message : t('edit.loadErr')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   return (
     <AdminLayout>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Ajustes previos al lanzamiento</p>
-          <h1>Editar votación</h1>
+          <p className="eyebrow">{t('edit.eyebrow')}</p>
+          <h1>{t('edit.title')}</h1>
         </div>
         <Link className="btn btn-ghost" to={`/admin/votaciones/${id}`}>
-          Cancelar
+          {t('edit.cancel')}
         </Link>
       </div>
       {loadError && <p className="form-error">{loadError}</p>}
       {!initial && !loadError && (
         <div className="center-msg">
-          <div className="spinner" /> Cargando…
+          <div className="spinner" /> {t('app.loading')}
         </div>
       )}
       {initial && id && (
         <ElectionForm
           initial={initial}
           withVoterCount={false}
-          submitLabel="Guardar cambios"
+          submitLabel={t('edit.submit')}
           busy={busy}
           error={error}
           onSubmit={async (input) => {
@@ -68,7 +71,7 @@ export default function EditElection() {
               await api.updateElection(id, input);
               navigate(`/admin/votaciones/${id}`, { replace: true });
             } catch (e) {
-              setError(e instanceof ApiError ? e.message : 'No se pudo guardar.');
+              setError(e instanceof ApiError ? e.message : t('edit.err'));
               setBusy(false);
             }
           }}
