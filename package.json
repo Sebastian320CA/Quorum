@@ -1,0 +1,22 @@
+{
+  "name": "quorum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de votaciones con códigos únicos, cuenta regresiva en vivo y resultados solo al cierre.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @quorum/api\" \"npm run dev -w @quorum/web\"",
+    "build": "npm run build -w @quorum/web && npm run build -w @quorum/api",
+    "start": "npm run start -w @quorum/api",
+    "typecheck": "npm run typecheck -w @quorum/shared && npm run typecheck -w @quorum/api && npm run typecheck -w @quorum/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}

@@ -1,0 +1,84 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import pg from 'pg';
+import { PGlite } from '@electric-sql/pglite';
+import { config } from '../config.js';
+import { SCHEMA } from './schema.js';
+
+export interface QueryResult<T> {
+  rows: T[];
+  rowCount: number;
+}
+
+export interface Queryable {
+  query<T = any>(sql: string, params?: unknown[]): Promise<QueryResult<T>>;
+}
+
+export interface Db extends Queryable {
+  /** Ejecuta `fn` dentro de una transacción. Si lanza, se hace ROLLBACK. */
+  tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+  readonly kind: 'postgres' | 'pglite';
+}
+
+// bigint (count, bigserial) como número
+pg.types.setTypeParser(20, (v) => parseInt(v, 10));
+
+async function createPostgres(url: string): Promise<Db> {
+  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const wrap = (c: { query: (s: string, p?: unknown[]) => Promise<pg.QueryResult> }): Queryable => ({
+    async query(sql, params) {
+      const r = await c.query(sql, params as unknown[]);
+      return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
+    },
+  });
+  await pool.query(SCHEMA);
+  return {
+    kind: 'postgres',
+    ...wrap(pool),
+    async tx(fn) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await fn(wrap(client));
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+/**
+ * PGlite es PostgreSQL real compilado a WASM. Se usa solo cuando no hay
+ * DATABASE_URL, para poder desarrollar sin instalar nada.
+ */
+async function createPglite(dir: string): Promise<Db> {
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  const db = new PGlite(dir);
+  await db.waitReady;
+  await db.exec(SCHEMA);
+  const wrap = (c: { query: (s: string, p?: unknown[]) => Promise<any> }): Queryable => ({
+    async query(sql, params) {
+      const r = await c.query(sql, params as unknown[]);
+      // En SELECT, PGlite reporta affectedRows = 0: se usa el número de filas devueltas.
+      return { rows: r.rows, rowCount: r.rows.length > 0 ? r.rows.length : (r.affectedRows ?? 0) };
+    },
+  });
+  return {
+    kind: 'pglite',
+    ...wrap(db),
+    tx: (fn) => db.transaction((t) => fn(wrap(t))),
+    close: () => db.close(),
+  };
+}
+
+export async function connectDb(): Promise<Db> {
+  if (config.databaseUrl) return createPostgres(config.databaseUrl);
+  return createPglite(path.join(config.dataDir, 'pglite'));
+}
