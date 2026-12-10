@@ -55,6 +55,28 @@ jobs:
         env:
           SMOKE_DIST: '1'
 
+  vercel:
+    name: Vercel function (build + smoke test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Mismo proceso de compilación que usa Vercel, sin necesidad de una cuenta.
+      - name: vercel build
+        run: |
+          mkdir -p .vercel
+          echo '{"projectId":"prj_ci","orgId":"team_ci","settings":{"framework":null}}' > .vercel/project.json
+          npx --yes vercel@latest build --yes
+      # La función se prueba aislada del repositorio, igual que corre en Vercel.
+      - name: Smoke test against the built function
+        run: |
+          cp -rL .vercel/output/functions/api/index.func "$RUNNER_TEMP/func"
+          FUNC_DIR="$RUNNER_TEMP/func" SMOKE_CMD="node scripts/vercel-harness.mjs" npm run smoke -w @quorum/api
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest

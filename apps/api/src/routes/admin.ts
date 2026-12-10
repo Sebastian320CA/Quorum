@@ -57,12 +57,13 @@ const electionFields = {
 };
 
 type ElectionShape = {
-  startsAt: Date;
-  endsAt: Date;
+  startsAt?: Date;
+  endsAt?: Date;
   positions: { title: string; candidates: { name: string }[] }[];
 };
 
 function refineElection(d: ElectionShape, ctx: z.RefinementCtx) {
+  if (!d.startsAt || !d.endsAt) return ctx.addIssue({ code: 'custom', message: 'v_date_invalid' });
   if (d.endsAt <= d.startsAt) ctx.addIssue({ code: 'custom', message: 'v_ends_before_start' });
   if (d.endsAt.getTime() <= Date.now()) ctx.addIssue({ code: 'custom', message: 'v_ends_past' });
   const titles = d.positions.map((p) => p.title.toLowerCase());

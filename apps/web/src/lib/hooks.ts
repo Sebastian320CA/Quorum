@@ -31,7 +31,7 @@ export interface LiveElection {
 
 /**
  * Carga una votación pública y la mantiene al día:
- * - EventSource (SSE) para la participación en vivo.
+ * - Consultas cada 5 s para la participación en vivo.
  * - Recarga completa cuando el reloj cruza un límite (apertura / cierre).
  */
 export function useLiveElection(slug: string | undefined): LiveElection {
@@ -61,14 +61,15 @@ export function useLiveElection(slug: string | undefined): LiveElection {
     void load();
   }, [load]);
 
-  // Participación en vivo
+  // Participación en vivo: consulta cada 5 s mientras la pestaña está visible.
   useEffect(() => {
     if (!slug || !election) return;
-    if (typeof EventSource === 'undefined') return;
-    const es = new EventSource(`/api/public/elections/${encodeURIComponent(slug)}/stream`);
-    es.onmessage = (ev) => {
+    let stopped = false;
+    const tick = async () => {
+      if (document.hidden) return;
       try {
-        const snap = JSON.parse(ev.data) as LiveSnapshot;
+        const snap = await api.live(slug);
+        if (stopped) return;
         setOffsetMs(Date.parse(snap.serverTime) - Date.now());
         setElection((prev) =>
           prev
@@ -76,11 +77,18 @@ export function useLiveElection(slug: string | undefined): LiveElection {
             : prev,
         );
       } catch {
-        /* ignorar mensajes mal formados */
+        /* se reintenta en el siguiente ciclo */
       }
     };
-    return () => es.close();
-    // Se reabre solo si cambia la votación, no en cada actualización.
+    const timer = setInterval(tick, 5000);
+    const onVisible = () => !document.hidden && void tick();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // Se reinicia solo si cambia la votación, no en cada actualización.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, election?.slug]);
 

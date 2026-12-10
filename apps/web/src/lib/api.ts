@@ -6,6 +6,7 @@ import type {
   ElectionInput,
   ElectionResults,
   InviteResult,
+  LiveSnapshot,
   OrganizerDTO,
   PublicConfig,
   PublicElection,
@@ -92,6 +93,7 @@ export const api = {
     `/api/public/elections/${encodeURIComponent(slug)}/report.pdf?lang=${lang}&tz=${encodeURIComponent(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     )}`,
+  live: (slug: string) => get<LiveSnapshot>(`/api/public/elections/${encodeURIComponent(slug)}/live`),
   publicElection: (slug: string) => get<PublicElection>(`/api/public/elections/${encodeURIComponent(slug)}`),
   results: (slug: string) =>
     get<{ election: PublicElection; results: ElectionResults }>(

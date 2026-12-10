@@ -15,7 +15,12 @@ const apiDir = path.resolve(new URL('..', import.meta.url).pathname);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quorum-smoke-'));
 
 let log = '';
-const cmd = process.env.SMOKE_DIST ? ['node', ['dist/index.js']] : ['npx', ['tsx', 'src/index.ts']];
+// SMOKE_CMD permite probar otra entrada, p. ej. la función que genera `vercel build`.
+const cmd = process.env.SMOKE_CMD
+  ? [process.env.SMOKE_CMD.split(' ')[0], process.env.SMOKE_CMD.split(' ').slice(1)]
+  : process.env.SMOKE_DIST
+    ? ['node', ['dist/index.js']]
+    : ['npx', ['tsx', 'src/index.ts']];
 const server = spawn(cmd[0], cmd[1], {
   cwd: apiDir,
   env: { ...process.env, PORT, DATA_DIR: dataDir, NODE_ENV: 'development' },

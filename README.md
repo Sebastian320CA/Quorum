@@ -73,6 +73,10 @@ build, the smoke test against a real PostgreSQL service, and a Docker build on e
 
 ## Production
 
+### Free on Vercel + Neon (portfolio)
+
+Step-by-step guide: [DEPLOY.md](DEPLOY.md).
+
 ### Docker
 
 ```bash

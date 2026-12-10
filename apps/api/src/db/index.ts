@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
-import { PGlite } from '@electric-sql/pglite';
 import { config } from '../config.js';
 import { SCHEMA } from './schema.js';
 
@@ -24,15 +23,37 @@ export interface Db extends Queryable {
 // bigint (count, bigserial) como número
 pg.types.setTypeParser(20, (v) => parseInt(v, 10));
 
+/** Identificador arbitrario del candado que serializa la creación/migración del esquema. */
+const SCHEMA_LOCK_ID = 7_302_215;
+
 async function createPostgres(url: string): Promise<Db> {
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({
+    connectionString: url,
+    // En funciones serverless cada instancia abre su propio pool: pocas conexiones por instancia.
+    max: config.onVercel ? 3 : 10,
+    idleTimeoutMillis: config.onVercel ? 10_000 : 30_000,
+    connectionTimeoutMillis: 15_000,
+  });
+  // Un cliente inactivo que se cae (p. ej. Neon suspendido) no debe tumbar el proceso.
+  pool.on('error', (err) => console.error('PostgreSQL:', err.message));
   const wrap = (c: { query: (s: string, p?: unknown[]) => Promise<pg.QueryResult> }): Queryable => ({
     async query(sql, params) {
       const r = await c.query(sql, params as unknown[]);
       return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
     },
   });
-  await pool.query(SCHEMA);
+  // Varias instancias pueden arrancar a la vez: un candado evita que apliquen el esquema en paralelo.
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [SCHEMA_LOCK_ID]);
+    try {
+      await client.query(SCHEMA);
+    } finally {
+      await client.query('SELECT pg_advisory_unlock($1)', [SCHEMA_LOCK_ID]);
+    }
+  } finally {
+    client.release();
+  }
   return {
     kind: 'postgres',
     ...wrap(pool),
@@ -59,6 +80,8 @@ async function createPostgres(url: string): Promise<Db> {
  * DATABASE_URL, para poder desarrollar sin instalar nada.
  */
 async function createPglite(dir: string): Promise<Db> {
+  // Import dinámico: en producción con DATABASE_URL (y en Vercel) PGlite no se carga nunca.
+  const { PGlite } = await import('@electric-sql/pglite');
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   const db = new PGlite(dir);
   await db.waitReady;

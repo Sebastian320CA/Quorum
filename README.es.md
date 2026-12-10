@@ -73,6 +73,10 @@ el build, la prueba de humo contra un servicio PostgreSQL real y la construcció
 
 ## Producción
 
+### Gratis en Vercel + Neon (portafolio)
+
+Guía paso a paso: [DEPLOY.es.md](DEPLOY.es.md).
+
 ### Docker
 
 ```bash

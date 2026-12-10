@@ -2,13 +2,14 @@
   "name": "quorum",
   "version": "0.1.0",
   "private": true,
-  "description": "Plataforma de votaciones con códigos únicos, cuenta regresiva en vivo y resultados solo al cierre.",
+  "type": "module",
+  "description": "Plataforma de votaciones con c\u00f3digos \u00fanicos, cuenta regresiva en vivo y resultados solo al cierre.",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @quorum/api\" \"npm run dev -w @quorum/web\"",

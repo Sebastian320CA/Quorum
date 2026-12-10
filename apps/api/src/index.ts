@@ -1,6 +1,11 @@
 import { createApp } from './app.js';
-import { config } from './config.js';
+import { config, configError } from './config.js';
 import { connectDb } from './db/index.js';
+
+if (configError) {
+  console.error(configError);
+  process.exit(1);
+}
 
 const db = await connectDb();
 const app = createApp(db);

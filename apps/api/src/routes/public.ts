@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router, type Response } from 'express';
+import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
@@ -86,7 +86,7 @@ export function publicRouter(db: Db): Router {
     }),
   );
 
-  // Participación en vivo (SSE). Solo envía estado y conteo de participación.
+  // Foto de participación con caché breve para no consultar la base en cada sondeo.
   const snapshotCache = new Map<string, { at: number; value: LiveSnapshot | null }>();
   async function snapshot(slug: string): Promise<LiveSnapshot | null> {
     const cached = snapshotCache.get(slug);
@@ -108,33 +108,15 @@ export function publicRouter(db: Db): Router {
     return value;
   }
 
+  // Participación en vivo: la web consulta cada pocos segundos. Solo estado y participación, nunca resultados.
+  // (Consultas cortas en lugar de una conexión abierta: funcionan igual en un servidor y en funciones serverless.)
   router.get(
-    '/elections/:slug/stream',
-    asyncHandler(async (req, res: Response) => {
-      const slug = String(req.params.slug);
-      const first = await snapshot(slug);
-      if (!first) throw new HttpError(404, 'election_not_found');
-
-      res.set({
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      });
-      res.flushHeaders();
-      res.write('retry: 3000\n\n');
-
-      const send = async () => {
-        try {
-          const snap = await snapshot(slug);
-          if (snap) res.write(`data: ${JSON.stringify({ ...snap, serverTime: new Date().toISOString() })}\n\n`);
-        } catch {
-          /* se reintenta en el siguiente ciclo */
-        }
-      };
-      await send();
-      const timer = setInterval(send, 3000);
-      req.on('close', () => clearInterval(timer));
+    '/elections/:slug/live',
+    asyncHandler(async (req, res) => {
+      const snap = await snapshot(String(req.params.slug));
+      if (!snap) throw new HttpError(404, 'election_not_found');
+      res.set('Cache-Control', 'no-store');
+      res.json({ ...snap, serverTime: new Date().toISOString() });
     }),
   );
 

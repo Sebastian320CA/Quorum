@@ -6,8 +6,17 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const apiRoot = path.resolve(here, '..');
 
-const isProd = process.env.NODE_ENV === 'production';
+/** Corriendo como función de Vercel (variable de sistema que Vercel define siempre). */
+const onVercel = Boolean(process.env.VERCEL);
+const isProd = process.env.NODE_ENV === 'production' || onVercel;
 const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(apiRoot, '.data'));
+
+/**
+ * Problemas de configuración que impiden atender solicitudes. No se cierra el proceso aquí:
+ * el servidor normal (index.ts) sale con error, y en Vercel la API responde 503 con el detalle
+ * en lugar de fallar con FUNCTION_INVOCATION_FAILED.
+ */
+const problems: string[] = [];
 
 /**
  * Secretos:
@@ -21,8 +30,9 @@ function loadSecrets(): { jwtSecret: string; codePepper: string } {
   if (envJwt && envPepper) return { jwtSecret: envJwt, codePepper: envPepper };
 
   if (isProd) {
-    console.error('Falta JWT_SECRET o CODE_PEPPER. Son obligatorios en producción.');
-    process.exit(1);
+    if (!envJwt) problems.push('Falta la variable JWT_SECRET (missing JWT_SECRET).');
+    if (!envPepper) problems.push('Falta la variable CODE_PEPPER (missing CODE_PEPPER).');
+    return { jwtSecret: '', codePepper: '' };
   }
 
   const file = path.join(dataDir, 'secrets.json');
@@ -43,28 +53,40 @@ function loadSecrets(): { jwtSecret: string; codePepper: string } {
 
 const secrets = loadSecrets();
 
+/** En Vercel la URL de producción la da la plataforma; APP_URL sigue teniendo prioridad. */
+const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : undefined;
+
 export const config = {
   isProd,
+  onVercel,
   port: Number(process.env.PORT ?? 4000),
-  databaseUrl: process.env.DATABASE_URL || undefined,
+  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || undefined,
   dataDir,
   jwtSecret: secrets.jwtSecret,
   codePepper: secrets.codePepper,
-  cookieSecure: process.env.COOKIE_SECURE === 'true',
-  trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : 0,
+  // Vercel siempre sirve por HTTPS y detrás de un proxy.
+  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : onVercel,
+  trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : onVercel ? 1 : 0,
   webDist: path.resolve(process.env.WEB_DIST ?? path.join(apiRoot, '..', 'web', 'dist')),
-  /** URL pública de la web (para los enlaces de los correos). Obligatoria en producción si hay SMTP. */
-  appUrl: process.env.APP_URL?.replace(/\/+$/, '') || undefined,
+  /** URL pública de la web (para los enlaces de los correos). */
+  appUrl: (process.env.APP_URL || vercelUrl)?.replace(/\/+$/, '') || undefined,
   smtpUrl: process.env.SMTP_URL || undefined,
   mailFrom: process.env.MAIL_FROM || 'Quorum <no-reply@localhost>',
   contactEmail: process.env.CONTACT_EMAIL || undefined,
   operatorName: process.env.OPERATOR_NAME || undefined,
 };
 
-if (config.isProd && config.smtpUrl && !config.appUrl) {
-  console.error('Con SMTP_URL en producción también debes definir APP_URL (por ejemplo https://votaciones.midominio.com).');
-  process.exit(1);
+if (onVercel && !config.databaseUrl) {
+  problems.push('Falta DATABASE_URL: en Vercel se necesita una base PostgreSQL externa, por ejemplo Neon (missing DATABASE_URL).');
 }
+if (config.isProd && config.smtpUrl && !config.appUrl) {
+  problems.push('Con SMTP_URL en producción también debes definir APP_URL, por ejemplo https://votaciones.midominio.com.');
+}
+
+/** null si la configuración es válida. */
+export const configError: string | null = problems.length ? problems.join(' ') : null;
 
 /** En producción solo hay correo si hay SMTP. En desarrollo se imprime en consola. */
 export const emailEnabled = Boolean(config.smtpUrl) || !config.isProd;
