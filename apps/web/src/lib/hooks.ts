@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { computeStatus, type ElectionStatus, type LiveSnapshot, type PublicElection } from '@quorum/shared';
+import {
+  computeStatus,
+  type ElectionStatus,
+  type LiveSnapshot,
+  type PublicConfig,
+  type PublicElection,
+} from '@quorum/shared';
 import { ApiError, api } from './api';
 
 /** Reloj que se actualiza en intervalos; `offsetMs` corrige la diferencia con el servidor. */
@@ -105,4 +111,20 @@ export function useDocumentTitle(title: string) {
       document.title = prev;
     };
   }, [title]);
+}
+
+let configCache: Promise<PublicConfig> | null = null;
+
+/** Datos públicos del servidor (contacto del operador, si hay correo). Se pide una sola vez. */
+export function usePublicConfig(): PublicConfig | null {
+  const [config, setConfig] = useState<PublicConfig | null>(null);
+  useEffect(() => {
+    configCache ??= api.config().catch(() => ({ contactEmail: null, operatorName: null, emailEnabled: false }));
+    let alive = true;
+    void configCache.then((c) => alive && setConfig(c));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return config;
 }

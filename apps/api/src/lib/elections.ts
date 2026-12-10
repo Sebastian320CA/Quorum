@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import {
   computeStatus,
-  type CandidateDTO,
+  positionLabel,
   type ElectionResults,
   type ElectionStatus,
+  type PositionDTO,
+  type PositionInput,
+  type PositionResults,
   type PublicElection,
 } from '@quorum/shared';
 import type { Db, Queryable } from '../db/index.js';
@@ -62,12 +65,44 @@ export async function lockElection(q: Queryable, id: string): Promise<ElectionRo
   return row;
 }
 
-export async function getCandidates(q: Queryable, electionId: string): Promise<CandidateDTO[]> {
-  const r = await q.query<CandidateDTO>(
-    'SELECT id, name, description FROM candidates WHERE election_id = $1 ORDER BY sort_order, name',
-    [electionId],
-  );
-  return r.rows;
+export async function getPositions(q: Queryable, electionId: string): Promise<PositionDTO[]> {
+  const [pos, cands] = await Promise.all([
+    q.query<{ id: string; title: string; description: string }>(
+      'SELECT id, title, description FROM positions WHERE election_id = $1 ORDER BY sort_order, title',
+      [electionId],
+    ),
+    q.query<{ id: string; position_id: string; name: string; description: string }>(
+      'SELECT id, position_id, name, description FROM candidates WHERE election_id = $1 ORDER BY sort_order, name',
+      [electionId],
+    ),
+  ]);
+  return pos.rows.map((p) => ({
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    candidates: cands.rows
+      .filter((c) => c.position_id === p.id)
+      .map((c) => ({ id: c.id, name: c.name, description: c.description })),
+  }));
+}
+
+/** Crea los cargos y candidatos de una votación y actualiza la etiqueta derivada. */
+export async function insertPositions(q: Queryable, electionId: string, positions: PositionInput[]) {
+  for (const [pi, p] of positions.entries()) {
+    const positionId = crypto.randomUUID();
+    await q.query(
+      'INSERT INTO positions (id, election_id, title, description, sort_order) VALUES ($1, $2, $3, $4, $5)',
+      [positionId, electionId, p.title, p.description, pi],
+    );
+    for (const [ci, c] of p.candidates.entries()) {
+      await q.query(
+        `INSERT INTO candidates (id, election_id, position_id, name, description, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [crypto.randomUUID(), electionId, positionId, c.name, c.description, ci],
+      );
+    }
+  }
+  await q.query('UPDATE elections SET position = $2 WHERE id = $1', [electionId, positionLabel(positions)]);
 }
 
 export async function getCounts(q: Queryable, electionId: string) {
@@ -80,53 +115,70 @@ export async function getCounts(q: Queryable, electionId: string) {
 }
 
 export async function toPublic(q: Queryable, row: ElectionRow): Promise<PublicElection> {
-  const [candidates, counts] = await Promise.all([getCandidates(q, row.id), getCounts(q, row.id)]);
+  const [positions, counts] = await Promise.all([getPositions(q, row.id), getCounts(q, row.id)]);
   return {
     slug: row.slug,
     title: row.title,
     description: row.description,
-    position: row.position,
+    position: positionLabel(positions),
     organization: row.org_name,
     startsAt: new Date(row.starts_at).toISOString(),
     endsAt: new Date(row.ends_at).toISOString(),
     closedAt: row.closed_at ? new Date(row.closed_at).toISOString() : null,
     status: statusOf(row),
     serverTime: new Date().toISOString(),
-    candidates,
+    positions,
     ...counts,
   };
 }
 
 export async function tally(q: Queryable, electionId: string): Promise<ElectionResults> {
-  const [cands, blank, counts] = await Promise.all([
-    q.query<{ id: string; name: string; description: string; votes: number }>(
-      `SELECT c.id, c.name, c.description, count(b.id)::int AS votes
-       FROM candidates c LEFT JOIN ballots b ON b.candidate_id = c.id
-       WHERE c.election_id = $1
-       GROUP BY c.id ORDER BY c.sort_order, c.name`,
+  const [positions, votes, blanks, counts, ballots] = await Promise.all([
+    getPositions(q, electionId),
+    q.query<{ candidate_id: string; votes: number }>(
+      `SELECT bc.candidate_id, count(*)::int AS votes
+       FROM ballot_choices bc JOIN ballots b ON b.id = bc.ballot_id
+       WHERE b.election_id = $1 AND bc.candidate_id IS NOT NULL
+       GROUP BY bc.candidate_id`,
       [electionId],
     ),
-    q.query<{ n: number }>(
-      'SELECT count(*)::int AS n FROM ballots WHERE election_id = $1 AND candidate_id IS NULL',
+    q.query<{ position_id: string; n: number }>(
+      `SELECT bc.position_id, count(*)::int AS n
+       FROM ballot_choices bc JOIN ballots b ON b.id = bc.ballot_id
+       WHERE b.election_id = $1 AND bc.candidate_id IS NULL
+       GROUP BY bc.position_id`,
       [electionId],
     ),
     getCounts(q, electionId),
+    q.query<{ n: number }>('SELECT count(*)::int AS n FROM ballots WHERE election_id = $1', [electionId]),
   ]);
 
-  const candidates = cands.rows;
-  const blankVotes = blank.rows[0]?.n ?? 0;
-  const totalVotes = candidates.reduce((s, c) => s + c.votes, 0) + blankVotes;
-  const max = Math.max(0, ...candidates.map((c) => c.votes));
-  const winnerIds = max > 0 ? candidates.filter((c) => c.votes === max).map((c) => c.id) : [];
+  const voteByCandidate = new Map(votes.rows.map((v) => [v.candidate_id, v.votes]));
+  const blankByPosition = new Map(blanks.rows.map((b) => [b.position_id, b.n]));
+
+  const results: PositionResults[] = positions.map((p) => {
+    const candidates = p.candidates.map((c) => ({ ...c, votes: voteByCandidate.get(c.id) ?? 0 }));
+    const blankVotes = blankByPosition.get(p.id) ?? 0;
+    const totalVotes = candidates.reduce((s, c) => s + c.votes, 0) + blankVotes;
+    const max = Math.max(0, ...candidates.map((c) => c.votes));
+    const winnerIds = max > 0 ? candidates.filter((c) => c.votes === max).map((c) => c.id) : [];
+    return {
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      candidates,
+      blankVotes,
+      totalVotes,
+      winnerIds,
+      isTie: winnerIds.length > 1,
+    };
+  });
 
   return {
-    candidates,
-    blankVotes,
-    totalVotes,
+    positions: results,
+    ballotsCast: ballots.rows[0]?.n ?? 0,
     totalCodes: counts.totalCodes,
     usedCodes: counts.usedCodes,
-    winnerIds,
-    isTie: winnerIds.length > 1,
   };
 }
 
@@ -153,9 +205,13 @@ export async function ensureClosedEvent(db: Db, row: ElectionRow): Promise<void>
     const t = await tally(q, row.id);
     await appendAudit(q, row.id, 'election_closed', {
       reason: locked.closed_at ? 'manual' : 'scheduled',
-      totalVotes: t.totalVotes,
-      blankVotes: t.blankVotes,
-      tally: Object.fromEntries(t.candidates.map((c) => [c.id, c.votes])),
+      ballotsCast: t.ballotsCast,
+      tally: Object.fromEntries(
+        t.positions.map((p) => [
+          p.id,
+          { blank: p.blankVotes, ...Object.fromEntries(p.candidates.map((c) => [c.id, c.votes])) },
+        ]),
+      ),
     });
   });
 }
@@ -177,4 +233,9 @@ export async function issueCodes(q: Queryable, electionId: string, count: number
     );
   }
   return list;
+}
+
+/** Elimina códigos sin usar (p. ej. cuando un correo no pudo enviarse). */
+export async function discardUnusedCode(q: Queryable, code: string): Promise<void> {
+  await q.query('DELETE FROM voting_codes WHERE code_hash = $1 AND used = false', [hashSecret(code, 'code')]);
 }

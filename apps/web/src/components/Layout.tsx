@@ -37,6 +37,11 @@ function Footer() {
       <p>
         <strong>Quorum</strong> · {t('footer.tagline')}
       </p>
+      <p className="footer-links">
+        <Link to="/privacy">{t('footer.privacy')}</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/terms">{t('footer.terms')}</Link>
+      </p>
     </footer>
   );
 }

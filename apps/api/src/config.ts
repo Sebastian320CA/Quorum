@@ -53,4 +53,18 @@ export const config = {
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : 0,
   webDist: path.resolve(process.env.WEB_DIST ?? path.join(apiRoot, '..', 'web', 'dist')),
+  /** URL pública de la web (para los enlaces de los correos). Obligatoria en producción si hay SMTP. */
+  appUrl: process.env.APP_URL?.replace(/\/+$/, '') || undefined,
+  smtpUrl: process.env.SMTP_URL || undefined,
+  mailFrom: process.env.MAIL_FROM || 'Quorum <no-reply@localhost>',
+  contactEmail: process.env.CONTACT_EMAIL || undefined,
+  operatorName: process.env.OPERATOR_NAME || undefined,
 };
+
+if (config.isProd && config.smtpUrl && !config.appUrl) {
+  console.error('Con SMTP_URL en producción también debes definir APP_URL (por ejemplo https://votaciones.midominio.com).');
+  process.exit(1);
+}
+
+/** En producción solo hay correo si hay SMTP. En desarrollo se imprime en consola. */
+export const emailEnabled = Boolean(config.smtpUrl) || !config.isProd;

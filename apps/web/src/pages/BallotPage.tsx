@@ -17,7 +17,8 @@ export default function BallotPage() {
   const [code] = useState(() => (slug ? loadVoterCode(slug) : null));
   const [codeState, setCodeState] = useState<CodeState>('checking');
   const [codeMsg, setCodeMsg] = useState('');
-  const [choice, setChoice] = useState<string | 'blank' | null>(null);
+  // positionId -> candidateId | 'blank'
+  const [choices, setChoices] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [voteError, setVoteError] = useState<string | null>(null);
@@ -159,15 +160,26 @@ export default function BallotPage() {
     );
   }
 
-  const selectedName =
-    choice === 'blank' ? t('ballot.blank') : (election.candidates.find((c) => c.id === choice)?.name ?? '');
+  const done = election.positions.filter((p) => choices[p.id]).length;
+  const complete = done === election.positions.length;
+  const nameFor = (positionId: string) => {
+    const picked = choices[positionId];
+    if (picked === 'blank') return t('ballot.blank');
+    return election.positions.find((p) => p.id === positionId)?.candidates.find((c) => c.id === picked)?.name ?? '';
+  };
 
   const submit = async () => {
-    if (!choice || !code) return;
+    if (!complete || !code) return;
     setBusy(true);
     setVoteError(null);
     try {
-      const r = await api.vote(code, choice === 'blank' ? null : choice);
+      const r = await api.vote(
+        code,
+        election.positions.map((p) => ({
+          positionId: p.id,
+          candidateId: choices[p.id] === 'blank' ? null : choices[p.id]!,
+        })),
+      );
       clearVoterCode(slug);
       setConfirming(false);
       setReceipt(r.receipt);
@@ -180,46 +192,77 @@ export default function BallotPage() {
     }
   };
 
+  const pick = (positionId: string, value: string) => setChoices((prev) => ({ ...prev, [positionId]: value }));
+  const many = election.positions.length > 1;
+
   return (
     <PublicLayout>
       <header className="election-head">
         <p className="eyebrow">{t('ballot.eyebrow', { org: election.organization })}</p>
-        <h1>{election.position}</h1>
-        <p className="lead">{t('ballot.lead', { title: election.title })}</p>
+        <h1>{many ? election.title : election.positions[0]?.title}</h1>
+        <p className="lead">{t('ballot.lead', { title: many ? election.position : election.title })}</p>
+        {many && (
+          <p className="ballot-progress" role="status">
+            <span className="progress" aria-hidden="true">
+              <span style={{ width: `${(done / election.positions.length) * 100}%` }} />
+            </span>
+            {t('ballot.progress', { done, total: election.positions.length })}
+          </p>
+        )}
       </header>
 
-      <fieldset className="ballot" disabled={busy}>
-        <legend className="sr-only">{t('ballot.options')}</legend>
-        {election.candidates.map((c, i) => (
-          <label className={`option glass${choice === c.id ? ' selected' : ''}`} key={c.id}>
-            <input type="radio" name="choice" value={c.id} checked={choice === c.id} onChange={() => setChoice(c.id)} />
-            <span className="option-index">{String(i + 1).padStart(2, '0')}</span>
+      {election.positions.map((pos, pi) => (
+        <fieldset className="ballot" key={pos.id} disabled={busy}>
+          <legend className="ballot-legend">
+            {many && <span className="eyebrow">{t('ballot.positionOf', { n: pi + 1, total: election.positions.length })}</span>}
+            {many && <span className="ballot-title">{pos.title}</span>}
+            {!many && <span className="sr-only">{t('ballot.options')}</span>}
+          </legend>
+          {pos.description && <p className="muted small">{pos.description}</p>}
+          {pos.candidates.map((c, i) => (
+            <label className={`option glass${choices[pos.id] === c.id ? ' selected' : ''}`} key={c.id}>
+              <input
+                type="radio"
+                name={`choice-${pos.id}`}
+                value={c.id}
+                checked={choices[pos.id] === c.id}
+                onChange={() => pick(pos.id, c.id)}
+              />
+              <span className="option-index">{String(i + 1).padStart(2, '0')}</span>
+              <span className="option-body">
+                <strong>{c.name}</strong>
+                {c.description && <small>{c.description}</small>}
+              </span>
+              <span className="option-radio" aria-hidden="true" />
+            </label>
+          ))}
+          <label className={`option glass blank${choices[pos.id] === 'blank' ? ' selected' : ''}`}>
+            <input
+              type="radio"
+              name={`choice-${pos.id}`}
+              value="blank"
+              checked={choices[pos.id] === 'blank'}
+              onChange={() => pick(pos.id, 'blank')}
+            />
+            <span className="option-index">—</span>
             <span className="option-body">
-              <strong>{c.name}</strong>
-              {c.description && <small>{c.description}</small>}
+              <strong>{t('ballot.blank')}</strong>
+              <small>{t('ballot.blankHint')}</small>
             </span>
             <span className="option-radio" aria-hidden="true" />
           </label>
-        ))}
-        <label className={`option glass blank${choice === 'blank' ? ' selected' : ''}`}>
-          <input type="radio" name="choice" value="blank" checked={choice === 'blank'} onChange={() => setChoice('blank')} />
-          <span className="option-index">—</span>
-          <span className="option-body">
-            <strong>{t('ballot.blank')}</strong>
-            <small>{t('ballot.blankHint')}</small>
-          </span>
-          <span className="option-radio" aria-hidden="true" />
-        </label>
-      </fieldset>
+        </fieldset>
+      ))}
 
       {voteError && (
         <p className="form-error" role="alert">
           {voteError}
         </p>
       )}
+      {many && !complete && <p className="muted small center-text">{t('ballot.missing')}</p>}
 
       <div className="btn-row center">
-        <button className="btn btn-primary btn-lg" disabled={!choice} onClick={() => setConfirming(true)}>
+        <button className="btn btn-primary btn-lg" disabled={!complete} onClick={() => setConfirming(true)}>
           {t('ballot.review')}
         </button>
       </div>
@@ -228,8 +271,15 @@ export default function BallotPage() {
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div className="modal glass">
             <h2 id="confirm-title">{t('ballot.confirmTitle')}</h2>
-            <p className="muted">{t('ballot.confirmFor')}</p>
-            <p className="confirm-choice">{selectedName}</p>
+            <p className="muted">{many ? t('ballot.confirmIntro') : t('ballot.confirmFor')}</p>
+            <ul className="confirm-list">
+              {election.positions.map((p) => (
+                <li key={p.id}>
+                  {many && <span className="muted small">{p.title}</span>}
+                  <strong className="confirm-choice">{nameFor(p.id)}</strong>
+                </li>
+              ))}
+            </ul>
             <p className="muted small">{t('ballot.confirmWarn')}</p>
             <div className="btn-row">
               <button className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>

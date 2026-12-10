@@ -95,7 +95,7 @@ export const en: Record<MessageKey, string> = {
   'ep.verifyTitle': 'Was your vote counted?',
   'ep.verifyText':
     'Enter the receipt you got when you voted to confirm it was recorded. It does not reveal who you voted for.',
-  'ep.candidates': 'Candidates',
+  'ep.candidates': 'Positions and candidates',
   'ep.resultsTitle': 'Official results',
   'ep.counting': 'Counting votes…',
   'ep.resultsErr': 'Could not load them.',
@@ -112,13 +112,13 @@ export const en: Record<MessageKey, string> = {
   'ballot.preparing': 'Preparing your ballot…',
   'ballot.backHome': 'Back to home',
   'ballot.eyebrow': '{org} · Ballot',
-  'ballot.lead': '{title}. Choose one option. Your vote is secret.',
+  'ballot.lead': '{title}. Choose one option for each position. Your vote is secret.',
   'ballot.options': 'Voting options',
   'ballot.blank': 'Blank vote',
   'ballot.blankHint': 'I do not support any candidate',
   'ballot.review': 'Review my vote',
   'ballot.confirmTitle': 'Confirm your vote',
-  'ballot.confirmFor': 'You are about to vote for:',
+  'ballot.confirmFor': 'You are about to vote like this:',
   'ballot.confirmWarn': 'Once submitted you cannot change it or use your code again.',
   'ballot.back': 'Go back',
   'ballot.sending': 'Sending…',
@@ -184,12 +184,9 @@ export const en: Record<MessageKey, string> = {
   // Form
   'form.legendElection': 'The election',
   'form.legendSchedule': 'Schedule',
-  'form.legendCandidates': 'Candidates',
   'form.legendVoters': 'Voters',
   'form.title': 'Title',
   'form.titlePh': 'E.g. Student representative election 2027',
-  'form.position': 'Position or decision',
-  'form.positionPh': 'E.g. Academic Council representative',
   'form.description': 'Description',
   'form.optional': '(optional)',
   'form.descPh': 'Context voters should know about',
@@ -215,7 +212,6 @@ export const en: Record<MessageKey, string> = {
   'form.codesNote':
     'We will generate {n} unique, non-repeating codes, one per voter. You will see them only once, right after creating the election.',
   'form.saving': 'Saving…',
-  'form.errCand': 'Add at least one candidate with a name.',
   'form.errDates': 'Enter the opening and closing dates.',
   'form.errOrder': 'Closing must be after opening.',
   'form.errPast': 'The closing date has already passed.',
@@ -263,7 +259,7 @@ export const en: Record<MessageKey, string> = {
   'm.generate': 'Generate codes',
   'm.noReveal':
     '**Codes cannot be viewed again.** We only store their fingerprint so nobody, not even the Quorum team, can vote with them.',
-  'm.candidates': 'Candidates',
+  'm.candidates': 'Positions and candidates',
   'm.results': 'Results',
   'm.sealedTitle': 'Results sealed',
   'm.sealedText':
@@ -304,7 +300,7 @@ export const en: Record<MessageKey, string> = {
   'res.none': 'No votes cast',
   'res.noneText': 'Nobody voted during the election period.',
   'res.tie': 'Tie: {names}',
-  'res.tieSub': '{n} votes each',
+  'res.tieSub': 'Votes each: {n}',
   'res.winnerSub': '{n} of {total} votes ({pct}%)',
   'res.blankBeat': 'The blank vote beat the candidate with the most votes.',
   'res.chipWinner': 'Winner',
@@ -320,7 +316,7 @@ export const en: Record<MessageKey, string> = {
   'audit.broken': '⚠ Chain tampered',
   'audit.note':
     'Each event includes the fingerprint of the previous one. If anyone edits or deletes a record, the chain breaks and it is detected here. Votes appear without any data that identifies them.',
-  'audit.created': 'Election created with {n} candidates',
+  'audit.created': 'Election created with {p} positions and {n} candidates',
   'audit.updated': 'Settings edited before opening',
   'audit.codes': '{n} codes issued',
   'audit.vote': 'Vote cast',
@@ -328,4 +324,157 @@ export const en: Record<MessageKey, string> = {
   'audit.closedScheduled': 'Polls closed on schedule',
   'audit.showVotes': 'Show {n} votes cast in the log',
   'audit.hideVotes': 'Hide individual votes',
+
+  // Legal
+  'legal.termsLink': 'Terms of use',
+  'legal.privacyLink': 'Privacy policy',
+  'legal.updated': 'Last updated: {date}',
+  'legal.operator': 'Service operator',
+  'legal.contact': 'Contact',
+  'legal.noContact': 'The operator of this installation has not published a contact email yet.',
+  'legal.back': 'Back to home',
+  'footer.privacy': 'Privacy',
+  'footer.terms': 'Terms',
+
+  'privacy.docTitle': 'Privacy policy · Quorum',
+  'privacy.title': 'Privacy policy',
+  'privacy.intro':
+    'Quorum is a tool for running secret-ballot elections. This policy explains which data it handles, why, and how you can exercise your rights.',
+  'privacy.s1.h': 'Who is responsible',
+  'privacy.s1.p':
+    'The controller is the operator of this Quorum installation (see "Contact" at the bottom). Quorum is open-source software: each organization that installs it is responsible for the data of its own service.',
+  'privacy.s2.h': 'What data we handle',
+  'privacy.s2.p':
+    '**Organizers:** email address, organization name, password (only a bcrypt hash is stored, never the password) and the date you accepted these documents. **Elections:** the title, description, positions, candidates and dates the organizer writes. **Voters:** no name or email is requested to vote. If the organizer uses email delivery of codes, the addresses are only used to send the message and are not stored.',
+  'privacy.s3.h': 'Secret ballot',
+  'privacy.s3.p':
+    'Of a voting code we only store a fingerprint (HMAC) and whether it was already used. The ballot is stored without the code, without a timestamp and without any data that links it to a person. That is why neither the organizer nor the operator can tell who voted for whom. The receipt a voter gets can only confirm that their vote was counted.',
+  'privacy.s4.h': 'What we use the data for',
+  'privacy.s4.p':
+    'To provide the service (creating and running elections), keep it secure (rate limits, audit log) and send necessary messages (password recovery, delivery of codes). We do not sell data, build profiles or show ads.',
+  'privacy.s5.h': 'Cookies and browser storage',
+  'privacy.s5.p':
+    'We use one session cookie (organizers only, httpOnly) that is necessary to keep you signed in. In your browser we store your language (local storage) and, while you vote or until you confirm you saved your codes, that temporary data in the tab (session storage). We use no analytics, advertising or third-party services.',
+  'privacy.s6.h': 'IP addresses and logs',
+  'privacy.s6.p':
+    'The server uses the IP address to limit failed attempts and curb abuse. Technical server logs may include the IP depending on the operator\u2019s setup. They are never used to link a vote to a person.',
+  'privacy.s7.h': 'How long we keep data',
+  'privacy.s7.p':
+    'The account and its elections are kept while the account exists. The organizer can delete an election before it opens. Password-recovery links expire after 1 hour and are deleted once used. To delete your account and its data, write to the contact below.',
+  'privacy.s8.h': 'Your rights',
+  'privacy.s8.p':
+    'Depending on the law that applies in your country, you can ask for access, correction, deletion or objection to the processing of your data. Write to the contact below and we will reply within a reasonable time.',
+  'privacy.s9.h': 'Security',
+  'privacy.s9.p':
+    'We apply reasonable measures: hashed passwords, fingerprinted codes, signed sessions with an httpOnly cookie, rate limits and a verifiable audit chain. No system is infallible; tell us if you notice a problem.',
+  'privacy.s10.h': 'Changes',
+  'privacy.s10.p':
+    'If this policy changes in a significant way, we will say so on this page and update the date.',
+
+  'terms.docTitle': 'Terms of use · Quorum',
+  'terms.title': 'Terms of use',
+  'terms.intro': 'By creating an account or using Quorum you accept these terms. Please read them carefully.',
+  'terms.s1.h': 'The service',
+  'terms.s1.p':
+    'Quorum is a tool for running elections: creating positions and candidates, generating single-use codes, receiving votes and publishing results at close. The organizer is responsible for the election, for deciding who may vote and for who receives each code.',
+  'terms.s2.h': 'Your account',
+  'terms.s2.p':
+    'You must provide truthful information, protect your password and answer for what happens in your account. Tell us if you suspect unauthorized access.',
+  'terms.s3.h': 'Acceptable use',
+  'terms.s3.p':
+    'Do not use Quorum for fraud, impersonation, illegal activity, or to pressure or identify voters. Do not try to break the security of the service, overload it or access other organizations\u2019 data.',
+  'terms.s4.h': 'Codes and votes',
+  'terms.s4.p':
+    'Each code allows one vote. Quorum cannot detect whether an organizer gives more than one code to the same person. A cast vote cannot be changed or undone. Codes cannot be viewed again: save them when they are generated.',
+  'terms.s5.h': 'Results and reports',
+  'terms.s5.p':
+    'Results are published automatically when the election closes. The PDF report is an informational summary with the audit-chain fingerprint; it does not replace any legal or regulatory requirement your organization must meet.',
+  'terms.s6.h': 'Availability and warranties',
+  'terms.s6.p':
+    'The service is provided "as is", with no guarantee of continuous availability or of being error-free. For elections with significant legal or financial consequences, have it reviewed and audited by an independent third party.',
+  'terms.s7.h': 'Limitation of liability',
+  'terms.s7.p':
+    'To the extent permitted by law, the operator is not liable for indirect damages, data loss, or disputes about the result of an election arising from the use of the service.',
+  'terms.s8.h': 'Suspension',
+  'terms.s8.p':
+    'The operator may suspend accounts that breach these terms or put the service at risk. You can stop using Quorum at any time.',
+  'terms.s9.h': 'Changes',
+  'terms.s9.p':
+    'We may update these terms. If the changes are significant we will say so on this page; continuing to use the service means you accept them.',
+
+  // Account: consent and recovery
+  'auth.acceptPre': 'I accept the',
+  'auth.acceptMid': 'and the',
+  'auth.forgotLink': 'Forgot your password?',
+  'forgot.docTitle': 'Recover password · Quorum',
+  'forgot.title': 'Recover your password',
+  'forgot.text': 'Enter your account email and we will send you a link to choose a new password.',
+  'forgot.submit': 'Send link',
+  'forgot.sending': 'Sending…',
+  'forgot.sent':
+    'If an account exists for that email, we sent you a link to reset the password. Check your spam folder too. The link is valid for 1 hour.',
+  'forgot.disabled':
+    'Email recovery is not available on this server. Contact the service administrator.',
+  'forgot.back': 'Back to sign in',
+  'reset.docTitle': 'New password · Quorum',
+  'reset.title': 'Choose a new password',
+  'reset.text': 'Changing it will sign you out everywhere.',
+  'reset.newPassword': 'New password',
+  'reset.confirm': 'Repeat the password',
+  'reset.mismatch': 'The passwords do not match.',
+  'reset.submit': 'Change password',
+  'reset.done': 'Password updated. You can now sign in with the new one.',
+  'reset.toLogin': 'Go to sign in',
+  'reset.noToken': 'The link is not valid. Request a new one.',
+  'reset.requestNew': 'Request a new link',
+
+  // Form with several positions
+  'form.legendPositions': 'Positions and candidates',
+  'form.positionN': 'Position {n}',
+  'form.positionTitle': 'Position or decision',
+  'form.positionTitlePh': 'E.g. Academic Council representative',
+  'form.positionDescPh': 'Position description (optional)',
+  'form.removePosition': 'Remove position {n}',
+  'form.addPosition': '+ Add another position',
+  'form.positionsHint': 'Each voter chooses one option (or a blank vote) for every position.',
+  'form.errPositionTitle': 'Every position needs a title.',
+  'form.delivery': 'How will you deliver the codes',
+  'form.deliveryManual': 'I will hand them out',
+  'form.deliveryManualHint': 'Quorum generates the codes and you copy, download or print them.',
+  'form.deliveryEmail': 'Send them by email',
+  'form.deliveryEmailHint':
+    'After creating the election you will paste the emails and Quorum will send a unique code to each person. Emails are not stored.',
+  'new.submitEmail': 'Create election and continue',
+
+  // Sending codes by email
+  'invite.button': 'Send codes by email',
+  'invite.title': 'Send codes by email',
+  'invite.text':
+    'Paste your voters\u2019 emails (one per line or separated by commas). Each person gets a unique code. Quorum does not store the emails or link them to the code.',
+  'invite.emails': 'Emails',
+  'invite.emailsPh': 'ana@company.com\nluis@company.com',
+  'invite.count': '{n} unique emails',
+  'invite.lang': 'Message language',
+  'invite.send': 'Send {n} codes',
+  'invite.sending': 'Sending…',
+  'invite.done': '{n} codes were sent.',
+  'invite.failed': 'Could not send to these addresses:',
+  'invite.failedHint': 'Those codes were discarded. You can try again with only those addresses.',
+  'invite.close': 'Done',
+  'invite.disabled': 'Email sending is not configured on this server. Hand out the codes yourself.',
+  'invite.noneValid': 'Enter at least one email.',
+
+  // Report
+  'report.download': 'Download report (PDF)',
+  'report.hint': 'Official summary with the results and the audit-chain fingerprint.',
+
+  // Ballot with several positions
+  'ballot.positionOf': 'Position {n} of {total}',
+  'ballot.progress': '{done} of {total} positions chosen',
+  'ballot.missing': 'Choose an option (or a blank vote) for every position to continue.',
+  'ballot.confirmIntro': 'This is how your ballot will look:',
+  'res.perPositionNote': 'Each position is counted separately. A blank vote in one position does not affect the others.',
+  'audit.revoked': '{n} codes discarded (could not be delivered)',
+  'form.errCand': 'Every position needs at least one candidate with a name.',
+  'form.legendCandidates': 'Candidates',
 };

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { computeStatus, type AdminElectionDetail, type AuditEntry } from '@quorum/shared';
 import { CodesPanel } from '../components/CodesPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { InviteDialog } from '../components/InviteDialog';
 import { Countdown } from '../components/Countdown';
 import { AdminLayout } from '../components/Layout';
 import { ParticipationRing } from '../components/ParticipationRing';
@@ -11,7 +12,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Rich, useI18n } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { copyText } from '../lib/format';
-import { useDocumentTitle, useNow } from '../lib/hooks';
+import { useDocumentTitle, useNow, usePublicConfig } from '../lib/hooks';
 import { clearPendingCodes, loadPendingCodes, savePendingCodes } from '../lib/pending-codes';
 
 function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean }) {
@@ -24,11 +25,13 @@ function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean 
   const label = (e: AuditEntry): string => {
     switch (e.event) {
       case 'election_created':
-        return t('audit.created', { n: String(e.detail.candidates ?? '?') });
+        return t('audit.created', { p: String(e.detail.positions ?? 1), n: String(e.detail.candidates ?? '?') });
       case 'election_updated':
         return t('audit.updated');
       case 'codes_issued':
         return t('audit.codes', { n: String(e.detail.count ?? '?') });
+      case 'codes_revoked':
+        return t('audit.revoked', { n: String(e.detail.count ?? '?') });
       case 'vote_cast':
         return t('audit.vote');
       case 'election_closed':
@@ -68,7 +71,10 @@ function AuditPanel({ entries, valid }: { entries: AuditEntry[]; valid: boolean 
 export default function ManageElection() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { t, fmt } = useI18n();
+  const { t, fmt, lang } = useI18n();
+  const location = useLocation();
+  const config = usePublicConfig();
+  const [inviting, setInviting] = useState(() => Boolean((location.state as { invite?: boolean } | null)?.invite));
   const [detail, setDetail] = useState<AdminElectionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>(() => (id ? loadPendingCodes(id) : []));
@@ -95,6 +101,15 @@ export default function ManageElection() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // El estado de navegación ({ invite: true }) solo debe abrir el diálogo una vez: se limpia
+  // para que recargar la página no lo vuelva a mostrar.
+  useEffect(() => {
+    if ((location.state as { invite?: boolean } | null)?.invite) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Refresco periódico de participación mientras la votación no esté cerrada.
   const status = detail ? computeStatus(detail.startsAt, detail.endsAt, detail.closedAt, now) : null;
@@ -301,6 +316,11 @@ export default function ManageElection() {
                     {t('m.generate')}
                   </button>
                 </form>
+                {config?.emailEnabled && (
+                  <button className="btn btn-primary" onClick={() => setInviting(true)}>
+                    ✉ {t('invite.button')}
+                  </button>
+                )}
               </>
             )}
             <div className="notice subtle">
@@ -311,23 +331,40 @@ export default function ManageElection() {
 
         <section className="glass card" aria-label={t('m.candidates')}>
           <h2 className="card-title">{t('m.candidates')}</h2>
-          <ul className="cand-list">
-            {detail.candidates.map((c, i) => (
-              <li key={c.id}>
-                <span className="cand-index">{String(i + 1).padStart(2, '0')}</span>
-                <div>
-                  <strong>{c.name}</strong>
-                  {c.description && <p className="muted small">{c.description}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
+          {detail.positions.map((p) => (
+            <div className="position-list" key={p.id}>
+              <h3>{p.title}</h3>
+              {p.description && <p className="muted small">{p.description}</p>}
+              <ul className="cand-list">
+                {p.candidates.map((c, i) => (
+                  <li key={c.id}>
+                    <span className="cand-index">{String(i + 1).padStart(2, '0')}</span>
+                    <div>
+                      <strong>{c.name}</strong>
+                      {c.description && <p className="muted small">{c.description}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
 
         <section className="section" aria-label={t('m.results')}>
           <h2 className="section-title">{t('m.results')}</h2>
           {status === 'closed' && detail.results ? (
-            <ResultsView results={detail.results} position={detail.position} />
+            <>
+              <ResultsView results={detail.results} />
+              <div className="glass card report-card">
+                <div>
+                  <h3>{t('report.download')}</h3>
+                  <p className="muted small">{t('report.hint')}</p>
+                </div>
+                <a className="btn btn-primary" href={api.reportUrl(detail.slug, lang)} target="_blank" rel="noreferrer">
+                  PDF
+                </a>
+              </div>
+            </>
           ) : (
             <div className="glass card hidden-results">
               <div className="lock" aria-hidden="true">
@@ -342,6 +379,15 @@ export default function ManageElection() {
         <AuditPanel entries={detail.audit} valid={detail.auditValid} />
       </div>
 
+      {inviting && (
+        <InviteDialog
+          electionId={id}
+          onClose={() => setInviting(false)}
+          onSent={() => {
+            void load();
+          }}
+        />
+      )}
       {dialog === 'close' && (
         <ConfirmDialog
           title={t('m.dlgCloseTitle')}

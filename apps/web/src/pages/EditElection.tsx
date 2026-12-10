@@ -28,12 +28,16 @@ export default function EditElection() {
         }
         setInitial({
           title: e.title,
-          position: e.position,
           description: e.description,
           startsAt: toLocalInput(new Date(e.startsAt)),
           endsAt: toLocalInput(new Date(e.endsAt)),
           voterCount: e.totalCodes,
-          candidates: e.candidates.map((c) => ({ name: c.name, description: c.description })),
+          delivery: 'manual',
+          positions: e.positions.map((p) => ({
+            title: p.title,
+            description: p.description,
+            candidates: p.candidates.map((c) => ({ name: c.name, description: c.description })),
+          })),
         });
       })
       .catch((err) => setLoadError(err instanceof ApiError ? err.message : t('edit.loadErr')));
@@ -60,8 +64,8 @@ export default function EditElection() {
       {initial && id && (
         <ElectionForm
           initial={initial}
-          withVoterCount={false}
-          submitLabel={t('edit.submit')}
+          withVoters={false}
+          submitLabel={() => t('edit.submit')}
           busy={busy}
           error={error}
           onSubmit={async (input) => {

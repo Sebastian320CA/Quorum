@@ -67,7 +67,7 @@ function ReceiptCheck({ slug }: { slug: string }) {
 export default function ElectionPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { t, fmt } = useI18n();
+  const { t, fmt, lang } = useI18n();
   const { election, status, offsetMs, error, loading, refresh } = useLiveElection(slug);
   const [results, setResults] = useState<ElectionResults | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
@@ -197,24 +197,41 @@ export default function ElectionPage() {
 
       <section className="glass card" aria-label={t('ep.candidates')}>
         <h2 className="card-title">{t('ep.candidates')}</h2>
-        <ul className="cand-list">
-          {election.candidates.map((c, i) => (
-            <li key={c.id}>
-              <span className="cand-index">{String(i + 1).padStart(2, '0')}</span>
-              <div>
-                <strong>{c.name}</strong>
-                {c.description && <p className="muted small">{c.description}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
+        {election.positions.map((p) => (
+          <div className="position-list" key={p.id}>
+            <h3>{p.title}</h3>
+            {p.description && <p className="muted small">{p.description}</p>}
+            <ul className="cand-list">
+              {p.candidates.map((c, i) => (
+                <li key={c.id}>
+                  <span className="cand-index">{String(i + 1).padStart(2, '0')}</span>
+                  <div>
+                    <strong>{c.name}</strong>
+                    {c.description && <p className="muted small">{c.description}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       {status === 'closed' && (
         <section className="section" aria-label={t('ep.resultsTitle')}>
           <h2 className="section-title">{t('ep.resultsTitle')}</h2>
           {results ? (
-            <ResultsView results={results} position={election.position} />
+            <>
+              <ResultsView results={results} />
+              <div className="glass card report-card">
+                <div>
+                  <h3>{t('report.download')}</h3>
+                  <p className="muted small">{t('report.hint')}</p>
+                </div>
+                <a className="btn btn-primary" href={api.reportUrl(slug, lang)} target="_blank" rel="noreferrer">
+                  PDF
+                </a>
+              </div>
+            </>
           ) : resultsError ? (
             <p className="form-error">{resultsError}</p>
           ) : (

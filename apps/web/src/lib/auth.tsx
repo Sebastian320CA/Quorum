@@ -8,7 +8,7 @@ interface AuthState {
   organizer: OrganizerDTO | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (orgName: string, email: string, password: string) => Promise<void>;
+  register: (orgName: string, email: string, password: string, acceptTerms: boolean) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -29,8 +29,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     setOrganizer(await api.login(email, password));
   }, []);
-  const register = useCallback(async (orgName: string, email: string, password: string) => {
-    setOrganizer(await api.register(orgName, email, password));
+  const register = useCallback(async (orgName: string, email: string, password: string, acceptTerms: boolean) => {
+    setOrganizer(await api.register(orgName, email, password, acceptTerms));
   }, []);
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);

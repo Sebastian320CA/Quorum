@@ -1,10 +1,13 @@
 import type {
   AdminElectionDetail,
   AdminElectionSummary,
+  BallotChoice,
   CreateElectionInput,
   ElectionInput,
   ElectionResults,
+  InviteResult,
   OrganizerDTO,
+  PublicConfig,
   PublicElection,
 } from '@quorum/shared';
 import { getLang } from '../i18n/lang';
@@ -61,8 +64,10 @@ export const api = {
   // Cuenta del organizador
   me: () => get<OrganizerDTO>('/api/auth/me'),
   login: (email: string, password: string) => post<OrganizerDTO>('/api/auth/login', { email, password }),
-  register: (orgName: string, email: string, password: string) =>
-    post<OrganizerDTO>('/api/auth/register', { orgName, email, password }),
+  register: (orgName: string, email: string, password: string, acceptTerms: boolean) =>
+    post<OrganizerDTO>('/api/auth/register', { orgName, email, password, acceptTerms }),
+  forgotPassword: (email: string) => post<{ ok: true }>('/api/auth/forgot', { email }),
+  resetPassword: (token: string, password: string) => post<{ ok: true }>('/api/auth/reset', { token, password }),
   logout: () => post<void>('/api/auth/logout'),
 
   // Panel del organizador
@@ -72,10 +77,21 @@ export const api = {
   getElection: (id: string) => get<AdminElectionDetail>(`/api/admin/elections/${id}`),
   updateElection: (id: string, input: ElectionInput) => request<{ ok: true }>('PUT', `/api/admin/elections/${id}`, input),
   addCodes: (id: string, count: number) => post<{ codes: string[] }>(`/api/admin/elections/${id}/codes`, { count }),
+  inviteByEmail: (id: string, emails: string[], lang: string) =>
+    post<InviteResult>(`/api/admin/elections/${id}/invite`, {
+      emails,
+      lang,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
   closeElection: (id: string) => post<{ ok: true }>(`/api/admin/elections/${id}/close`),
   deleteElection: (id: string) => request<void>('DELETE', `/api/admin/elections/${id}`),
 
   // Público
+  config: () => get<PublicConfig>('/api/public/config'),
+  reportUrl: (slug: string, lang: string) =>
+    `/api/public/elections/${encodeURIComponent(slug)}/report.pdf?lang=${lang}&tz=${encodeURIComponent(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    )}`,
   publicElection: (slug: string) => get<PublicElection>(`/api/public/elections/${encodeURIComponent(slug)}`),
   results: (slug: string) =>
     get<{ election: PublicElection; results: ElectionResults }>(
@@ -84,6 +100,5 @@ export const api = {
   verifyReceipt: (slug: string, receipt: string) =>
     post<{ included: boolean }>(`/api/public/elections/${encodeURIComponent(slug)}/verify-receipt`, { receipt }),
   lookupCode: (code: string) => post<LookupResult>('/api/public/vote/lookup', { code }),
-  vote: (code: string, candidateId: string | null) =>
-    post<{ receipt: string }>('/api/public/vote', { code, candidateId }),
+  vote: (code: string, choices: BallotChoice[]) => post<{ receipt: string }>('/api/public/vote', { code, choices }),
 };

@@ -3,13 +3,17 @@ import { Router, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  LIMITS,
   isValidCodeShape,
   isValidReceiptShape,
   type LiveSnapshot,
+  type PublicConfig,
   type PublicElection,
 } from '@quorum/shared';
+import { config, emailEnabled } from '../config.js';
 import type { Db } from '../db/index.js';
-import { appendAudit } from '../lib/audit.js';
+import { langOf, type Lang } from '../i18n.js';
+import { appendAudit, readAudit } from '../lib/audit.js';
 import { generateReceipt, hashSecret } from '../lib/codes.js';
 import {
   ensureClosedEvent,
@@ -22,6 +26,7 @@ import {
   type ElectionRow,
 } from '../lib/elections.js';
 import { HttpError, asyncHandler, parse, sendError } from '../lib/http.js';
+import { buildReport } from '../lib/report.js';
 
 const codeSchema = z.object({
   code: z.string().max(40).refine(isValidCodeShape, 'v_code_format'),
@@ -29,7 +34,15 @@ const codeSchema = z.object({
 
 const voteSchema = z.object({
   code: z.string().max(40).refine(isValidCodeShape, 'v_code_format'),
-  candidateId: z.string().uuid().nullable(),
+  choices: z
+    .array(
+      z.object({
+        positionId: z.string().uuid(),
+        candidateId: z.string().uuid().nullable(),
+      }),
+    )
+    .min(1, 'ballot_incomplete')
+    .max(LIMITS.maxPositions, 'ballot_incomplete'),
 });
 
 const receiptSchema = z.object({
@@ -53,6 +66,16 @@ export function publicRouter(db: Db): Router {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (req, res) => sendError(req, res, 429, 'rate_limited'),
+  });
+
+  // Datos de contacto del operador (para las páginas de privacidad y términos).
+  router.get('/config', (_req, res) => {
+    const cfg: PublicConfig = {
+      contactEmail: config.contactEmail ?? null,
+      operatorName: config.operatorName ?? null,
+      emailEnabled,
+    };
+    res.json(cfg);
   });
 
   router.get(
@@ -120,12 +143,35 @@ export function publicRouter(db: Db): Router {
     '/elections/:slug/results',
     asyncHandler(async (req, res) => {
       const row = await requireElection(db, String(req.params.slug));
-      if (statusOf(row) !== 'closed') {
-        throw new HttpError(403, 'results_hidden');
-      }
+      if (statusOf(row) !== 'closed') throw new HttpError(403, 'results_hidden');
       await ensureClosedEvent(db, row);
       const [election, results] = await Promise.all([toPublic(db, row), tally(db, row.id)]);
       res.json({ election: election satisfies PublicElection, results });
+    }),
+  );
+
+  // Acta oficial en PDF: solo cuando la votación está cerrada.
+  router.get(
+    '/elections/:slug/report.pdf',
+    asyncHandler(async (req, res) => {
+      const row = await requireElection(db, String(req.params.slug));
+      if (statusOf(row) !== 'closed') throw new HttpError(409, 'report_not_ready');
+      await ensureClosedEvent(db, row);
+
+      const queryLang = String(req.query.lang ?? '');
+      const lang: Lang = queryLang === 'es' || queryLang === 'en' ? queryLang : langOf(req);
+      const timeZone = typeof req.query.tz === 'string' ? req.query.tz.slice(0, 64) : undefined;
+
+      const [election, results, audit] = await Promise.all([toPublic(db, row), tally(db, row.id), readAudit(db, row.id)]);
+      const doc = buildReport({ lang, election, results, audit: audit.entries, auditValid: audit.valid, timeZone });
+
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${lang === 'es' ? 'acta' : 'report'}-${row.slug}.pdf"`,
+        'Cache-Control': 'no-store',
+      });
+      doc.pipe(res);
+      doc.end();
     }),
   );
 
@@ -175,7 +221,7 @@ export function publicRouter(db: Db): Router {
     '/vote',
     codeLimiter,
     asyncHandler(async (req, res) => {
-      const { code, candidateId } = parse(voteSchema, req.body);
+      const { code, choices } = parse(voteSchema, req.body);
       const codeHash = hashSecret(code, 'code');
 
       const receipt = await db.tx(async (q) => {
@@ -201,19 +247,39 @@ export function publicRouter(db: Db): Router {
           throw new HttpError(409, status === 'scheduled' ? 'election_scheduled' : 'election_closed');
         }
 
-        if (candidateId) {
-          const c = await q.query('SELECT 1 FROM candidates WHERE id = $1 AND election_id = $2', [
-            candidateId,
-            election.id,
-          ]);
-          if (c.rowCount === 0) throw new HttpError(400, 'bad_option');
+        // La papeleta debe traer exactamente una elección por cargo, con candidatos de ese cargo.
+        const [positions, candidates] = await Promise.all([
+          q.query<{ id: string }>('SELECT id FROM positions WHERE election_id = $1', [election.id]),
+          q.query<{ id: string; position_id: string }>(
+            'SELECT id, position_id FROM candidates WHERE election_id = $1',
+            [election.id],
+          ),
+        ]);
+        const positionIds = new Set(positions.rows.map((p) => p.id));
+        const candidatePosition = new Map(candidates.rows.map((c) => [c.id, c.position_id]));
+        const chosen = new Set(choices.map((c) => c.positionId));
+        if (chosen.size !== choices.length || chosen.size !== positionIds.size || [...chosen].some((id) => !positionIds.has(id))) {
+          throw new HttpError(400, 'ballot_incomplete');
+        }
+        for (const c of choices) {
+          if (c.candidateId !== null && candidatePosition.get(c.candidateId) !== c.positionId) {
+            throw new HttpError(400, 'bad_option');
+          }
         }
 
         const receipt = generateReceipt();
-        await q.query(
-          'INSERT INTO ballots (id, election_id, candidate_id, receipt_hash) VALUES ($1, $2, $3, $4)',
-          [crypto.randomUUID(), election.id, candidateId, hashSecret(receipt, 'receipt', election.id)],
-        );
+        const ballotId = crypto.randomUUID();
+        await q.query('INSERT INTO ballots (id, election_id, receipt_hash) VALUES ($1, $2, $3)', [
+          ballotId,
+          election.id,
+          hashSecret(receipt, 'receipt', election.id),
+        ]);
+        for (const c of choices) {
+          await q.query(
+            'INSERT INTO ballot_choices (id, ballot_id, position_id, candidate_id) VALUES ($1, $2, $3, $4)',
+            [crypto.randomUUID(), ballotId, c.positionId, c.candidateId],
+          );
+        }
         // El registro de auditoría solo dice que se emitió un voto, no cuál ni de quién.
         await appendAudit(q, election.id, 'vote_cast', {});
         return receipt;

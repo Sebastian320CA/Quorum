@@ -13,6 +13,9 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const NewElection = lazy(() => import('./pages/NewElection'));
 const EditElection = lazy(() => import('./pages/EditElection'));
 const ManageElection = lazy(() => import('./pages/ManageElection'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Legal = lazy(() => import('./pages/Legal'));
 
 function NotFound() {
   const { t } = useI18n();
@@ -47,7 +50,11 @@ export default function App() {
         <Route path="/e/:slug" element={<ElectionPage />} />
         <Route path="/e/:slug/votar" element={<BallotPage />} />
 
+        <Route path="/privacy" element={<Legal kind="privacy" />} />
+        <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/admin/login" element={<AuthPage mode="login" />} />
+        <Route path="/admin/olvide" element={<ForgotPassword />} />
+        <Route path="/admin/restablecer" element={<ResetPassword />} />
         <Route path="/admin/registro" element={<AuthPage mode="register" />} />
         <Route
           path="/admin"

@@ -44,6 +44,19 @@ const messages = {
     en: 'We could not find that receipt in this election',
   },
 
+  reset_invalid: {
+    es: 'Este enlace no es válido o ya venció. Solicita uno nuevo.',
+    en: 'This link is invalid or has expired. Request a new one.',
+  },
+  email_disabled: {
+    es: 'El envío de correos no está configurado en este servidor',
+    en: 'Email sending is not configured on this server',
+  },
+  report_not_ready: {
+    es: 'El acta solo está disponible cuando cierra la votación',
+    en: 'The report is only available once the election closes',
+  },
+
   // Voto
   code_invalid: {
     es: 'Ese código no existe. Revisa que esté bien escrito.',
@@ -52,6 +65,10 @@ const messages = {
   code_used: { es: 'Este código ya fue utilizado.', en: 'This code has already been used.' },
   election_scheduled: { es: 'La votación aún no ha abierto.', en: 'Voting has not opened yet.' },
   election_closed: { es: 'La votación ya cerró.', en: 'Voting has already closed.' },
+  ballot_incomplete: {
+    es: 'Elige una opción (o voto en blanco) en cada cargo.',
+    en: 'Choose an option (or a blank vote) for every position.',
+  },
   bad_option: {
     es: 'Esa opción no pertenece a esta votación.',
     en: 'That option does not belong to this election.',
@@ -68,11 +85,16 @@ const messages = {
   v_title_short: { es: 'El título es muy corto', en: 'The title is too short' },
   v_position_required: { es: 'Indica el cargo o decisión', en: 'Enter the position or decision' },
   v_candidate_name: { es: 'Cada candidato necesita un nombre', en: 'Every candidate needs a name' },
-  v_candidates_min: { es: 'Agrega al menos un candidato', en: 'Add at least one candidate' },
-  v_candidates_max: { es: `Máximo ${L.maxCandidates} candidatos`, en: `Maximum ${L.maxCandidates} candidates` },
+  v_candidates_min: { es: 'Cada cargo necesita al menos un candidato', en: 'Each position needs at least one candidate' },
+  v_candidates_max: {
+    es: `Máximo ${L.maxCandidatesPerPosition} candidatos por cargo`,
+    en: `Maximum ${L.maxCandidatesPerPosition} candidates per position`,
+  },
+  v_positions_min: { es: 'Agrega al menos un cargo', en: 'Add at least one position' },
+  v_positions_max: { es: `Máximo ${L.maxPositions} cargos`, en: `Maximum ${L.maxPositions} positions` },
   v_voters_required: { es: 'Indica cuántas personas votarán', en: 'Enter how many people will vote' },
   v_voters_int: { es: 'Debe ser un número entero', en: 'Must be a whole number' },
-  v_voters_min: { es: 'Debe votar al menos 1 persona', en: 'At least 1 person must vote' },
+  v_voters_min: { es: 'No puede ser negativo', en: 'It cannot be negative' },
   v_voters_max: { es: `Máximo ${L.maxCodesPerElection} votantes`, en: `Maximum ${L.maxCodesPerElection} voters` },
   v_date_invalid: { es: 'Fecha no válida', en: 'Invalid date' },
   v_ends_before_start: {
@@ -88,6 +110,17 @@ const messages = {
     en: `Maximum ${L.maxCodesPerRequest} per request`,
   },
   v_code_format: { es: 'El código no tiene el formato correcto', en: 'The code format is not valid' },
+  v_emails_required: { es: 'Agrega al menos un correo', en: 'Add at least one email address' },
+  v_emails_max: {
+    es: `Máximo ${L.maxInviteEmails} correos por envío`,
+    en: `Maximum ${L.maxInviteEmails} emails per batch`,
+  },
+  v_emails_invalid: { es: 'Hay correos con formato no válido:', en: 'Some email addresses are not valid:' },
+  v_password_match: { es: 'Contraseña no válida', en: 'Invalid password' },
+  v_terms: {
+    es: 'Debes aceptar los términos y la política de privacidad',
+    en: 'You must accept the terms and the privacy policy',
+  },
   v_receipt_format: { es: 'El comprobante no tiene el formato correcto', en: 'The receipt format is not valid' },
 } as const;
 

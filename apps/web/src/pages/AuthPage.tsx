@@ -18,6 +18,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [orgName, setOrgName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +29,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     setError(null);
     setBusy(true);
     try {
-      if (isRegister) await register(orgName, email, password);
+      if (isRegister) await register(orgName, email, password, accepted);
       else await login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
@@ -96,6 +97,19 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 minLength={isRegister ? 8 : undefined}
               />
             </div>
+            {isRegister ? (
+              <label className="check-row consent">
+                <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
+                <span>
+                  {t('auth.acceptPre')} <Link to="/terms" target="_blank">{t('legal.termsLink')}</Link>{' '}
+                  {t('auth.acceptMid')} <Link to="/privacy" target="_blank">{t('legal.privacyLink')}</Link>
+                </span>
+              </label>
+            ) : (
+              <p className="small forgot-link">
+                <Link to="/admin/olvide">{t('auth.forgotLink')}</Link>
+              </p>
+            )}
             {error && (
               <p className="form-error" role="alert">
                 {error}

@@ -94,7 +94,7 @@ export const es = {
   'ep.verifyTitle': '¿Se contó tu voto?',
   'ep.verifyText':
     'Escribe el comprobante que recibiste al votar para confirmar que quedó registrado. No revela por quién votaste.',
-  'ep.candidates': 'Candidatos',
+  'ep.candidates': 'Cargos y candidatos',
   'ep.resultsTitle': 'Resultados oficiales',
   'ep.counting': 'Contando votos…',
   'ep.resultsErr': 'No se pudieron cargar.',
@@ -111,13 +111,13 @@ export const es = {
   'ballot.preparing': 'Preparando tu papeleta…',
   'ballot.backHome': 'Volver al inicio',
   'ballot.eyebrow': '{org} · Papeleta',
-  'ballot.lead': '{title}. Elige una opción. Tu voto es secreto.',
+  'ballot.lead': '{title}. Elige una opción en cada cargo. Tu voto es secreto.',
   'ballot.options': 'Opciones de voto',
   'ballot.blank': 'Voto en blanco',
   'ballot.blankHint': 'No apoyo a ningún candidato',
   'ballot.review': 'Revisar mi voto',
   'ballot.confirmTitle': 'Confirma tu voto',
-  'ballot.confirmFor': 'Vas a votar por:',
+  'ballot.confirmFor': 'Vas a votar así:',
   'ballot.confirmWarn': 'Una vez enviado no podrás cambiarlo ni volver a usar tu código.',
   'ballot.back': 'Volver',
   'ballot.sending': 'Enviando…',
@@ -184,12 +184,9 @@ export const es = {
   // Formulario
   'form.legendElection': 'La votación',
   'form.legendSchedule': 'Cronograma',
-  'form.legendCandidates': 'Candidatos',
   'form.legendVoters': 'Votantes',
   'form.title': 'Título',
   'form.titlePh': 'Ej. Elección de representante estudiantil 2027',
-  'form.position': 'Cargo o decisión',
-  'form.positionPh': 'Ej. Representante al Consejo Académico',
   'form.description': 'Descripción',
   'form.optional': '(opcional)',
   'form.descPh': 'Contexto que los votantes deben conocer',
@@ -215,7 +212,6 @@ export const es = {
   'form.codesNote':
     'Generaremos {n} códigos únicos e irrepetibles, uno por votante. Los verás una sola vez al crear la votación.',
   'form.saving': 'Guardando…',
-  'form.errCand': 'Agrega al menos un candidato con nombre.',
   'form.errDates': 'Indica las fechas de apertura y cierre.',
   'form.errOrder': 'El cierre debe ser posterior a la apertura.',
   'form.errPast': 'La fecha de cierre ya pasó.',
@@ -262,7 +258,7 @@ export const es = {
   'm.extraLabel': 'Cantidad de códigos nuevos',
   'm.generate': 'Generar códigos',
   'm.noReveal': '**Los códigos no se pueden volver a ver.** Solo guardamos su huella para que nadie, ni siquiera el equipo de Quorum, pueda votar con ellos.',
-  'm.candidates': 'Candidatos',
+  'm.candidates': 'Cargos y candidatos',
   'm.results': 'Resultados',
   'm.sealedTitle': 'Resultados sellados',
   'm.sealedText':
@@ -303,7 +299,7 @@ export const es = {
   'res.none': 'Sin votos emitidos',
   'res.noneText': 'Nadie votó durante el período de la elección.',
   'res.tie': 'Empate: {names}',
-  'res.tieSub': '{n} votos cada uno',
+  'res.tieSub': 'Votos de cada uno: {n}',
   'res.winnerSub': '{n} de {total} votos ({pct}%)',
   'res.blankBeat': 'El voto en blanco superó al candidato con más votos.',
   'res.chipWinner': 'Ganador',
@@ -319,7 +315,7 @@ export const es = {
   'audit.broken': '⚠ Cadena alterada',
   'audit.note':
     'Cada evento incluye la huella del anterior. Si alguien modifica o borra un registro, la cadena se rompe y se detecta aquí. Los votos aparecen sin ningún dato que los identifique.',
-  'audit.created': 'Votación creada con {n} candidatos',
+  'audit.created': 'Votación creada con {p} cargos y {n} candidatos',
   'audit.updated': 'Configuración editada antes de la apertura',
   'audit.codes': '{n} códigos emitidos',
   'audit.vote': 'Voto emitido',
@@ -327,6 +323,159 @@ export const es = {
   'audit.closedScheduled': 'Urnas cerradas por fecha',
   'audit.showVotes': 'Mostrar {n} votos emitidos en el registro',
   'audit.hideVotes': 'Ocultar votos individuales',
+
+  // Legal
+  'legal.termsLink': 'Términos de uso',
+  'legal.privacyLink': 'Política de privacidad',
+  'legal.updated': 'Última actualización: {date}',
+  'legal.operator': 'Operador del servicio',
+  'legal.contact': 'Contacto',
+  'legal.noContact': 'El operador de esta instalación todavía no publicó un correo de contacto.',
+  'legal.back': 'Volver al inicio',
+  'footer.privacy': 'Privacidad',
+  'footer.terms': 'Términos',
+
+  'privacy.docTitle': 'Política de privacidad · Quorum',
+  'privacy.title': 'Política de privacidad',
+  'privacy.intro':
+    'Quorum es una herramienta para organizar votaciones con voto secreto. Esta política explica qué datos trata, para qué y cómo puedes ejercer tus derechos.',
+  'privacy.s1.h': 'Quién es el responsable',
+  'privacy.s1.p':
+    'El responsable del tratamiento es el operador de esta instalación de Quorum (ver "Contacto" al final). Quorum es software de código abierto: cada organización que lo instala responde por los datos de su propio servicio.',
+  'privacy.s2.h': 'Qué datos tratamos',
+  'privacy.s2.p':
+    '**Organizadores:** correo electrónico, nombre de la organización, contraseña (solo se guarda una huella bcrypt, nunca la contraseña) y la fecha en que aceptaste estos documentos. **Votaciones:** título, descripción, cargos, candidatos y fechas que escribe el organizador. **Votantes:** no se pide nombre ni correo para votar. Si el organizador usa el envío de códigos por correo, las direcciones se usan solo para enviar el mensaje y no se guardan.',
+  'privacy.s3.h': 'Voto secreto',
+  'privacy.s3.p':
+    'Del código de votación solo se guarda una huella (HMAC) y si ya se usó. La papeleta se guarda sin el código, sin fecha y sin ningún dato que la una con una persona. Por eso ni el organizador ni el operador pueden saber por quién votó alguien. El comprobante que recibe el votante solo permite comprobar que su voto fue contado.',
+  'privacy.s4.h': 'Para qué usamos los datos',
+  'privacy.s4.p':
+    'Para prestar el servicio (crear y gestionar votaciones), mantenerlo seguro (límite de intentos, registro de auditoría) y enviar mensajes necesarios (recuperar la contraseña, entregar códigos). No vendemos datos, no hacemos perfiles y no mostramos publicidad.',
+  'privacy.s5.h': 'Cookies y almacenamiento del navegador',
+  'privacy.s5.p':
+    'Usamos una cookie de sesión (solo organizadores, httpOnly) necesaria para mantener tu sesión. En tu navegador guardamos tu idioma (almacenamiento local) y, mientras votas o hasta que confirmes que guardaste tus códigos, esos datos temporales en la pestaña (almacenamiento de sesión). No usamos analítica, publicidad ni servicios de terceros.',
+  'privacy.s6.h': 'Direcciones IP y registros',
+  'privacy.s6.p':
+    'El servidor usa la dirección IP para limitar intentos fallidos y frenar abusos. Los registros técnicos del servidor pueden incluir la IP según la configuración del operador. Nunca se usan para relacionar un voto con una persona.',
+  'privacy.s7.h': 'Cuánto tiempo conservamos los datos',
+  'privacy.s7.p':
+    'La cuenta y sus votaciones se conservan mientras la cuenta exista. El organizador puede eliminar una votación antes de que abra. Los enlaces de recuperación de contraseña vencen en 1 hora y se borran al usarse. Para borrar tu cuenta y sus datos, escribe al contacto indicado abajo.',
+  'privacy.s8.h': 'Tus derechos',
+  'privacy.s8.p':
+    'Según la ley aplicable en tu país puedes pedir acceso, corrección, eliminación u oposición al tratamiento de tus datos. Escribe al contacto indicado abajo y responderemos en un plazo razonable.',
+  'privacy.s9.h': 'Seguridad',
+  'privacy.s9.p':
+    'Aplicamos medidas razonables: contraseñas con hash, códigos con huella, sesiones firmadas y cookie httpOnly, límite de intentos y una cadena de auditoría verificable. Ningún sistema es infalible; avísanos si detectas un problema.',
+  'privacy.s10.h': 'Cambios',
+  'privacy.s10.p':
+    'Si esta política cambia de forma importante, lo indicaremos en esta página y actualizaremos la fecha.',
+
+  'terms.docTitle': 'Términos de uso · Quorum',
+  'terms.title': 'Términos de uso',
+  'terms.intro': 'Al crear una cuenta o usar Quorum aceptas estos términos. Léelos con calma.',
+  'terms.s1.h': 'El servicio',
+  'terms.s1.p':
+    'Quorum es una herramienta para organizar votaciones: crear cargos y candidatos, generar códigos de un solo uso, recibir votos y publicar resultados al cierre. El organizador es responsable de la votación, de definir quién puede votar y de a quién entrega cada código.',
+  'terms.s2.h': 'Tu cuenta',
+  'terms.s2.p':
+    'Debes dar datos verdaderos, proteger tu contraseña y responder por lo que ocurra en tu cuenta. Avísanos si sospechas un acceso no autorizado.',
+  'terms.s3.h': 'Uso aceptable',
+  'terms.s3.p':
+    'No uses Quorum para fraude, suplantación, actividades ilegales ni para presionar o identificar a votantes. No intentes vulnerar la seguridad del servicio, saturarlo ni acceder a datos de otras organizaciones.',
+  'terms.s4.h': 'Códigos y votos',
+  'terms.s4.p':
+    'Cada código permite un voto. Quorum no puede detectar si un organizador entrega más de un código a la misma persona. Un voto emitido no se puede modificar ni deshacer. Los códigos no se pueden volver a consultar: guárdalos al generarlos.',
+  'terms.s5.h': 'Resultados y actas',
+  'terms.s5.p':
+    'Los resultados se publican automáticamente al cierre. El acta en PDF es un resumen informativo con la huella de la cadena de auditoría; no sustituye los requisitos legales o reglamentarios que tu organización deba cumplir.',
+  'terms.s6.h': 'Disponibilidad y garantías',
+  'terms.s6.p':
+    'El servicio se ofrece "tal cual", sin garantía de disponibilidad continua ni de ausencia de errores. Para elecciones con consecuencias legales o económicas relevantes, hazla revisar y auditar por un tercero independiente.',
+  'terms.s7.h': 'Limitación de responsabilidad',
+  'terms.s7.p':
+    'En la medida que permita la ley, el operador no responde por daños indirectos, pérdida de datos o disputas sobre el resultado de una votación derivadas del uso del servicio.',
+  'terms.s8.h': 'Suspensión',
+  'terms.s8.p':
+    'El operador puede suspender cuentas que incumplan estos términos o pongan en riesgo el servicio. Puedes dejar de usar Quorum cuando quieras.',
+  'terms.s9.h': 'Cambios',
+  'terms.s9.p':
+    'Podemos actualizar estos términos. Si los cambios son importantes lo avisaremos en esta página; seguir usando el servicio implica aceptarlos.',
+
+  // Cuenta: consentimiento y recuperación
+  'auth.acceptPre': 'Acepto los',
+  'auth.acceptMid': 'y la',
+  'auth.forgotLink': '¿Olvidaste tu contraseña?',
+  'forgot.docTitle': 'Recuperar contraseña · Quorum',
+  'forgot.title': 'Recupera tu contraseña',
+  'forgot.text': 'Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una nueva contraseña.',
+  'forgot.submit': 'Enviar enlace',
+  'forgot.sending': 'Enviando…',
+  'forgot.sent':
+    'Si existe una cuenta con ese correo, te enviamos un enlace para restablecer la contraseña. Revisa también la carpeta de spam. El enlace vale 1 hora.',
+  'forgot.disabled':
+    'La recuperación por correo no está disponible en este servidor. Contacta al administrador del servicio.',
+  'forgot.back': 'Volver a ingresar',
+  'reset.docTitle': 'Nueva contraseña · Quorum',
+  'reset.title': 'Elige una nueva contraseña',
+  'reset.text': 'Al cambiarla se cerrarán todas tus sesiones abiertas.',
+  'reset.newPassword': 'Nueva contraseña',
+  'reset.confirm': 'Repite la contraseña',
+  'reset.mismatch': 'Las contraseñas no coinciden.',
+  'reset.submit': 'Cambiar contraseña',
+  'reset.done': 'Contraseña actualizada. Ya puedes ingresar con la nueva.',
+  'reset.toLogin': 'Ir a ingresar',
+  'reset.noToken': 'El enlace no es válido. Solicita uno nuevo.',
+  'reset.requestNew': 'Solicitar un enlace nuevo',
+
+  // Formulario con varios cargos
+  'form.legendPositions': 'Cargos y candidatos',
+  'form.positionN': 'Cargo {n}',
+  'form.positionTitle': 'Cargo o decisión',
+  'form.positionTitlePh': 'Ej. Representante al Consejo Académico',
+  'form.positionDescPh': 'Descripción del cargo (opcional)',
+  'form.removePosition': 'Quitar cargo {n}',
+  'form.addPosition': '+ Agregar otro cargo',
+  'form.positionsHint': 'Cada votante elige una opción (o voto en blanco) en cada cargo.',
+  'form.errPositionTitle': 'Cada cargo necesita un título.',
+  'form.delivery': 'Cómo entregarás los códigos',
+  'form.deliveryManual': 'Los entrego yo',
+  'form.deliveryManualHint': 'Quorum genera los códigos y tú los copias, descargas o imprimes.',
+  'form.deliveryEmail': 'Enviarlos por correo',
+  'form.deliveryEmailHint':
+    'Al crear la votación pegarás los correos y Quorum enviará un código único a cada persona. Los correos no se guardan.',
+  'new.submitEmail': 'Crear votación y continuar',
+
+  // Envío de códigos por correo
+  'invite.button': 'Enviar códigos por correo',
+  'invite.title': 'Enviar códigos por correo',
+  'invite.text':
+    'Pega los correos de tus votantes (uno por línea o separados por comas). Cada persona recibe un código único. Quorum no guarda los correos ni los asocia con el código.',
+  'invite.emails': 'Correos',
+  'invite.emailsPh': 'ana@empresa.com\nluis@empresa.com',
+  'invite.count': '{n} correos únicos',
+  'invite.lang': 'Idioma del mensaje',
+  'invite.send': 'Enviar {n} códigos',
+  'invite.sending': 'Enviando…',
+  'invite.done': 'Se enviaron {n} códigos.',
+  'invite.failed': 'No se pudo enviar a estas direcciones:',
+  'invite.failedHint': 'Esos códigos se descartaron. Puedes volver a intentarlo solo con esas direcciones.',
+  'invite.close': 'Listo',
+  'invite.disabled': 'El envío de correos no está configurado en este servidor. Reparte los códigos tú mismo.',
+  'invite.noneValid': 'Escribe al menos un correo.',
+
+  // Acta
+  'report.download': 'Descargar acta (PDF)',
+  'report.hint': 'Resumen oficial con resultados y huella de la cadena de auditoría.',
+
+  // Papeleta con varios cargos
+  'ballot.positionOf': 'Cargo {n} de {total}',
+  'ballot.progress': '{done} de {total} cargos elegidos',
+  'ballot.missing': 'Elige una opción (o voto en blanco) en cada cargo para continuar.',
+  'ballot.confirmIntro': 'Así quedará tu papeleta:',
+  'res.perPositionNote': 'Cada cargo se cuenta por separado. Un voto en blanco en un cargo no afecta a los demás.',
+  'audit.revoked': '{n} códigos descartados (no se pudieron enviar)',
+  'form.errCand': 'Cada cargo necesita al menos un candidato con nombre.',
+  'form.legendCandidates': 'Candidatos',
 } as const;
 
 export type MessageKey = keyof typeof es;

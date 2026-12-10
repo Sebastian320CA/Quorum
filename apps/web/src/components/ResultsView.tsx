@@ -1,19 +1,13 @@
-import type { ElectionResults } from '@quorum/shared';
+import type { ElectionResults, PositionResults } from '@quorum/shared';
 import { useI18n } from '../i18n';
 import { percent } from '../lib/format';
 
-interface Props {
-  results: ElectionResults;
-  position?: string;
-}
-
-export function ResultsView({ results, position }: Props) {
+function PositionBlock({ p, showTitle }: { p: PositionResults; showTitle: boolean }) {
   const { t } = useI18n();
-  const { candidates, blankVotes, totalVotes, winnerIds, isTie, totalCodes, usedCodes } = results;
+  const { candidates, blankVotes, totalVotes, winnerIds, isTie } = p;
   const winners = candidates.filter((c) => winnerIds.includes(c.id));
   const maxVotes = Math.max(1, ...candidates.map((c) => c.votes), blankVotes);
   const blankWins = totalVotes > 0 && winners.length > 0 && blankVotes > winners[0]!.votes;
-  const suffix = position ? ` · ${position}` : '';
 
   let banner: { title: string; subtitle: string } | null = null;
   if (totalVotes === 0) {
@@ -21,21 +15,24 @@ export function ResultsView({ results, position }: Props) {
   } else if (isTie) {
     banner = {
       title: t('res.tie', { names: winners.map((w) => w.name).join(' · ') }),
-      subtitle: t('res.tieSub', { n: winners[0]!.votes }) + suffix,
+      subtitle: t('res.tieSub', { n: winners[0]!.votes }),
     };
   } else if (winners[0]) {
     banner = {
       title: winners[0].name,
-      subtitle:
-        t('res.winnerSub', { n: winners[0].votes, total: totalVotes, pct: percent(winners[0].votes, totalVotes) }) +
-        suffix,
+      subtitle: t('res.winnerSub', {
+        n: winners[0].votes,
+        total: totalVotes,
+        pct: percent(winners[0].votes, totalVotes),
+      }),
     };
   }
 
   const sorted = [...candidates].sort((a, b) => b.votes - a.votes);
 
   return (
-    <section className="results" aria-label={t('res.aria')}>
+    <section className="results-position" aria-label={p.title}>
+      {showTitle && <h3 className="results-position-title">{p.title}</h3>}
       {banner && (
         <div className="winner glass">
           <span className="eyebrow">{isTie || totalVotes === 0 ? t('res.label') : t('res.labelWinner')}</span>
@@ -77,21 +74,33 @@ export function ResultsView({ results, position }: Props) {
           </div>
         </div>
       </div>
+    </section>
+  );
+}
 
+export function ResultsView({ results }: { results: ElectionResults }) {
+  const { t } = useI18n();
+  const multiple = results.positions.length > 1;
+  return (
+    <section className="results" aria-label={t('res.aria')}>
+      {results.positions.map((p) => (
+        <PositionBlock key={p.id} p={p} showTitle />
+      ))}
       <dl className="stats">
         <div>
           <dt>{t('res.total')}</dt>
-          <dd>{totalVotes}</dd>
+          <dd>{results.ballotsCast}</dd>
         </div>
         <div>
           <dt>{t('res.eligible')}</dt>
-          <dd>{totalCodes}</dd>
+          <dd>{results.totalCodes}</dd>
         </div>
         <div>
           <dt>{t('res.turnout')}</dt>
-          <dd>{percent(usedCodes, totalCodes)}%</dd>
+          <dd>{percent(results.usedCodes, results.totalCodes)}%</dd>
         </div>
       </dl>
+      {multiple && <p className="muted small center-text">{t('res.perPositionNote')}</p>}
     </section>
   );
 }

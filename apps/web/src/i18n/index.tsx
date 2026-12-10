@@ -23,9 +23,11 @@ export function translate(key: MessageKey, params?: Params): string {
 function makeFormat(lang: Lang) {
   const locale = LOCALES[lang];
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const dateOnly = new Intl.DateTimeFormat(locale, { dateStyle: 'long' });
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   return {
     dateTime: (v: string | Date) => dateTime.format(new Date(v)),
+    date: (v: string | Date) => dateOnly.format(new Date(v)),
     relative(targetMs: number, nowMs = Date.now()): string {
       const diff = targetMs - nowMs;
       const abs = Math.abs(diff);

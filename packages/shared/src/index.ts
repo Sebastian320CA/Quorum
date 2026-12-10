@@ -8,11 +8,20 @@ export interface CandidateDTO {
   description: string;
 }
 
+/** Un cargo o decisión dentro de una votación, con sus candidatos. */
+export interface PositionDTO {
+  id: string;
+  title: string;
+  description: string;
+  candidates: CandidateDTO[];
+}
+
 /** Datos públicos de una votación (lo que ve cualquiera con el enlace). */
 export interface PublicElection {
   slug: string;
   title: string;
   description: string;
+  /** Etiqueta derivada: los títulos de los cargos unidos con " · ". */
   position: string;
   organization: string;
   startsAt: string;
@@ -21,7 +30,7 @@ export interface PublicElection {
   status: ElectionStatus;
   /** Hora del servidor (ISO) para sincronizar la cuenta regresiva. */
   serverTime: string;
-  candidates: CandidateDTO[];
+  positions: PositionDTO[];
   totalCodes: number;
   usedCodes: number;
 }
@@ -42,14 +51,23 @@ export interface CandidateResult {
   votes: number;
 }
 
-export interface ElectionResults {
+export interface PositionResults {
+  id: string;
+  title: string;
+  description: string;
   candidates: CandidateResult[];
   blankVotes: number;
   totalVotes: number;
-  totalCodes: number;
-  usedCodes: number;
   winnerIds: string[];
   isTie: boolean;
+}
+
+export interface ElectionResults {
+  positions: PositionResults[];
+  /** Papeletas emitidas (una por código usado). */
+  ballotsCast: number;
+  totalCodes: number;
+  usedCodes: number;
 }
 
 export interface AuditEntry {
@@ -72,6 +90,7 @@ export interface AdminElectionSummary {
   status: ElectionStatus;
   totalCodes: number;
   usedCodes: number;
+  positionCount: number;
   candidateCount: number;
 }
 
@@ -88,17 +107,40 @@ export interface OrganizerDTO {
   orgName: string;
 }
 
-export interface ElectionInput {
+export interface PositionInput {
   title: string;
-  position: string;
   description: string;
-  startsAt: string;
-  endsAt: string;
   candidates: { name: string; description: string }[];
 }
 
+export interface ElectionInput {
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  positions: PositionInput[];
+}
+
 export interface CreateElectionInput extends ElectionInput {
+  /** Códigos a generar ahora. 0 si se enviarán por correo después. */
   voterCount: number;
+}
+
+/** Una elección del votante en una papeleta. `candidateId: null` es voto en blanco. */
+export interface BallotChoice {
+  positionId: string;
+  candidateId: string | null;
+}
+
+export interface InviteResult {
+  sent: number;
+  failed: string[];
+}
+
+export interface PublicConfig {
+  contactEmail: string | null;
+  operatorName: string | null;
+  emailEnabled: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -115,6 +157,11 @@ export function computeStatus(
   if (now >= new Date(endsAt).getTime()) return 'closed';
   if (now < new Date(startsAt).getTime()) return 'scheduled';
   return 'open';
+}
+
+/** Etiqueta corta para listas: "Presidente · Tesorero". */
+export function positionLabel(positions: { title: string }[]): string {
+  return positions.map((p) => p.title).join(' · ');
 }
 
 // ---------------------------------------------------------------------------
@@ -151,5 +198,7 @@ export function isValidReceiptShape(input: string): boolean {
 export const LIMITS = {
   maxCodesPerElection: 5000,
   maxCodesPerRequest: 1000,
-  maxCandidates: 30,
+  maxPositions: 20,
+  maxCandidatesPerPosition: 30,
+  maxInviteEmails: 500,
 } as const;
