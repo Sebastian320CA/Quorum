@@ -45,7 +45,7 @@ function describeDbError(err: unknown): string {
   const msg = String(e?.message ?? '');
   const base = 'No se pudo conectar a la base de datos. Revisa DATABASE_URL.';
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN')
-    return `${base} No se encontró el servidor "${receivedHost()}" [${code}]: el host de la cadena es incorrecto o está incompleto. (Database host not found.)`;
+    return `${base} No se encontró el servidor [${code}]: el host de la cadena es incorrecto o está incompleto. (Database host not found.)`;
   if (code === '28P01' || /password authentication failed/i.test(msg))
     return `${base} Usuario o contraseña incorrectos: vuelve a copiar la cadena con "Show password". (Wrong user or password.)`;
   if (code === '3D000') return `${base} La base de datos indicada no existe. (Database does not exist.)`;
@@ -71,13 +71,3 @@ function redact(message: string): string {
   return out.replace(/postgres(ql)?:\/\/[^\s'"]+/gi, '[url]').slice(0, 220);
 }
 
-/** Host de DATABASE_URL tal como lo recibe la app (sin usuario ni contraseña), para diagnosticar. */
-function receivedHost(): string {
-  const url = config.databaseUrl;
-  if (!url) return '(vacío)';
-  try {
-    return new URL(url).host || '(vacío)';
-  } catch {
-    return '(no se pudo leer la URL)';
-  }
-}

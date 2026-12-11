@@ -67,6 +67,27 @@ function cleanDatabaseUrl(raw: string | undefined): string | undefined {
   return v || undefined;
 }
 
+/**
+ * Revisa la forma postgresql://usuario:contraseña@host/base sin incluir nunca sus valores en el
+ * mensaje (un valor mal colocado puede ser la contraseña).
+ */
+function describeUrlShape(url: string): string | null {
+  const expected = 'Formato esperado: postgresql://USUARIO:CONTRASEÑA@HOST/BASE?sslmode=require.';
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return `DATABASE_URL no tiene un formato de URL válido. ${expected} (malformed DATABASE_URL)`;
+  }
+  const missing: string[] = [];
+  if (!u.username) missing.push('el usuario');
+  if (!u.password) missing.push('la contraseña (debe ir después de "usuario:" y antes de "@")');
+  if (!u.hostname.includes('.')) missing.push('un host válido después de "@" (por ejemplo ep-xxxx-pooler.region.aws.neon.tech)');
+  if (u.pathname.replace(/\//g, '') === '') missing.push('el nombre de la base después de "/" (por ejemplo /neondb)');
+  if (missing.length === 0) return null;
+  return `DATABASE_URL está incompleta o mal armada: falta ${missing.join(', ')}. ${expected} Copia la cadena con "Copy snippet" en Neon en lugar de escribirla. (DATABASE_URL is incomplete or malformed.)`;
+}
+
 const databaseUrl = cleanDatabaseUrl(process.env.DATABASE_URL || process.env.POSTGRES_URL);
 if (databaseUrl) {
   if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
@@ -81,6 +102,9 @@ if (databaseUrl) {
     problems.push(
       'La contraseña de DATABASE_URL está oculta (****). En Neon pulsa "Show password" y vuelve a copiar la cadena (the password in DATABASE_URL is masked).',
     );
+  } else {
+    const issue = describeUrlShape(databaseUrl);
+    if (issue) problems.push(issue);
   }
 }
 
