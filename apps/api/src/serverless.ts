@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Express } from 'express';
 import { createApp } from './app.js';
-import { configError } from './config.js';
+import { config, configError } from './config.js';
 import { connectDb } from './db/index.js';
 
 /**
@@ -52,5 +52,21 @@ function describeDbError(err: unknown): string {
   if (code === 'ETIMEDOUT' || code === 'ECONNREFUSED' || /timeout/i.test(msg))
     return `${base} El servidor no respondió. Vuelve a intentarlo en unos segundos. (Database did not respond.)`;
   if (/ssl|certificate|tls/i.test(msg)) return `${base} Falló la conexión segura (SSL). (SSL error.)`;
-  return `${base} (Database connection failed${code ? `: ${code}` : ''}.)`;
+  return `${base} Detalle: ${redact(msg) || 'sin mensaje'}${code ? ` [${code}]` : ''}`;
+}
+
+/** Quita la cadena de conexión y la contraseña de un mensaje antes de mostrarlo. */
+function redact(message: string): string {
+  let out = message;
+  const url = config.databaseUrl;
+  if (url) {
+    out = out.split(url).join('[DATABASE_URL]');
+    try {
+      const pwd = decodeURIComponent(new URL(url).password);
+      if (pwd) out = out.split(pwd).join('***');
+    } catch {
+      /* URL no parseable: ya se validó antes */
+    }
+  }
+  return out.replace(/postgres(ql)?:\/\/[^\s'"]+/gi, '[url]').slice(0, 220);
 }

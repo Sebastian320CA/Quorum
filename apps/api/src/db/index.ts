@@ -43,14 +43,18 @@ async function createPostgres(url: string): Promise<Db> {
     },
   });
   // Varias instancias pueden arrancar a la vez: un candado evita que apliquen el esquema en paralelo.
+  // Es un candado de transacción (se libera solo con COMMIT/ROLLBACK), así funciona también a
+  // través de poolers en modo transacción como el de Neon, donde un candado de sesión quedaría
+  // retenido en otra conexión del servidor.
   const client = await pool.connect();
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [SCHEMA_LOCK_ID]);
-    try {
-      await client.query(SCHEMA);
-    } finally {
-      await client.query('SELECT pg_advisory_unlock($1)', [SCHEMA_LOCK_ID]);
-    }
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [SCHEMA_LOCK_ID]);
+    await client.query(SCHEMA);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
   } finally {
     client.release();
   }
