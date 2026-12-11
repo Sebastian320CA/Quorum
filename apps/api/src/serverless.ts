@@ -33,7 +33,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     // Errores de configuración se muestran tal cual (no contienen secretos); los de conexión, resumidos.
-    const detail = configError ?? 'No se pudo conectar a la base de datos. Revisa DATABASE_URL. (Database connection failed.)';
+    const detail = configError ?? describeDbError(err);
     res.end(JSON.stringify({ error: detail, code: 'server_not_configured' }));
   }
+}
+
+/** Explica por qué falló la conexión sin exponer la cadena ni la contraseña. */
+function describeDbError(err: unknown): string {
+  const e = err as { code?: string; message?: string };
+  const code = e?.code ?? '';
+  const msg = String(e?.message ?? '');
+  const base = 'No se pudo conectar a la base de datos. Revisa DATABASE_URL.';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN')
+    return `${base} No se encontró el servidor: el host de la cadena es incorrecto o está incompleto. (Database host not found.)`;
+  if (code === '28P01' || /password authentication failed/i.test(msg))
+    return `${base} Usuario o contraseña incorrectos: vuelve a copiar la cadena con "Show password". (Wrong user or password.)`;
+  if (code === '3D000') return `${base} La base de datos indicada no existe. (Database does not exist.)`;
+  if (code === 'ETIMEDOUT' || code === 'ECONNREFUSED' || /timeout/i.test(msg))
+    return `${base} El servidor no respondió. Vuelve a intentarlo en unos segundos. (Database did not respond.)`;
+  if (/ssl|certificate|tls/i.test(msg)) return `${base} Falló la conexión segura (SSL). (SSL error.)`;
+  return `${base} (Database connection failed${code ? `: ${code}` : ''}.)`;
 }

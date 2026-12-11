@@ -53,6 +53,31 @@ function loadSecrets(): { jwtSecret: string; codePepper: string } {
 
 const secrets = loadSecrets();
 
+/**
+ * Limpia errores típicos al pegar la cadena en un panel: espacios, comillas o el prefijo
+ * `psql '...'` que copia Neon en algunos formatos.
+ */
+function cleanDatabaseUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let v = raw.trim();
+  v = v.replace(/^psql\s+/i, '').trim();
+  v = v.replace(/^(['"])(.*)\1$/s, '$2').trim();
+  return v || undefined;
+}
+
+const databaseUrl = cleanDatabaseUrl(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+if (databaseUrl) {
+  if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+    problems.push(
+      'DATABASE_URL no es una cadena de PostgreSQL: debe empezar por postgresql:// (DATABASE_URL must start with postgresql://).',
+    );
+  } else if (/:\*{3,}@/.test(databaseUrl)) {
+    problems.push(
+      'La contraseña de DATABASE_URL está oculta (****). En Neon pulsa "Show password" y vuelve a copiar la cadena (the password in DATABASE_URL is masked).',
+    );
+  }
+}
+
 /** En Vercel la URL de producción la da la plataforma; APP_URL sigue teniendo prioridad. */
 const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
@@ -62,7 +87,7 @@ export const config = {
   isProd,
   onVercel,
   port: Number(process.env.PORT ?? 4000),
-  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || undefined,
+  databaseUrl,
   dataDir,
   jwtSecret: secrets.jwtSecret,
   codePepper: secrets.codePepper,
