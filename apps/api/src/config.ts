@@ -62,6 +62,8 @@ function cleanDatabaseUrl(raw: string | undefined): string | undefined {
   let v = raw.trim();
   v = v.replace(/^psql\s+/i, '').trim();
   v = v.replace(/^(['"])(.*)\1$/s, '$2').trim();
+  // Un espacio o salto de línea nunca es válido en la URL: aparece al copiar texto partido en dos líneas.
+  v = v.replace(/\s+/g, '');
   return v || undefined;
 }
 
@@ -70,6 +72,10 @@ if (databaseUrl) {
   if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
     problems.push(
       'DATABASE_URL no es una cadena de PostgreSQL: debe empezar por postgresql:// (DATABASE_URL must start with postgresql://).',
+    );
+  } else if (/@ep-\.\.\.|TU_CLAVE|YOUR_PASSWORD|:CLAVE@|:password@/i.test(databaseUrl)) {
+    problems.push(
+      'DATABASE_URL todavía tiene el texto de ejemplo (ep-... o TU_CLAVE). Pega la cadena real que copia Neon con "Copy snippet" (DATABASE_URL still contains the example placeholder).',
     );
   } else if (/:\*{3,}@/.test(databaseUrl)) {
     problems.push(
